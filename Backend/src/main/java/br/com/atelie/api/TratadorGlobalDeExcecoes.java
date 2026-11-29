@@ -15,6 +15,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -34,6 +36,17 @@ public class TratadorGlobalDeExcecoes {
         ex.getBindingResult().getFieldErrors().forEach(erro ->
                 campos.putIfAbsent(erro.getField(), erro.getDefaultMessage()));
         return resposta(HttpStatus.BAD_REQUEST, "Dados invalidos", campos);
+    }
+
+    /** Upload sem o arquivo "arquivo" ou com arquivo maior que o limite. */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErroResposta> tratarArquivoAusente(MissingServletRequestPartException ex) {
+        return resposta(HttpStatus.BAD_REQUEST, "envie a imagem no campo 'arquivo'");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErroResposta> tratarArquivoGrande(MaxUploadSizeExceededException ex) {
+        return resposta(HttpStatus.PAYLOAD_TOO_LARGE, "a imagem deve ter no maximo 2 MB");
     }
 
     @ExceptionHandler(CredenciaisInvalidasException.class)

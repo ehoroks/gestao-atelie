@@ -18,6 +18,21 @@ export const produtos = {
   desativar: (id) => api(`/api/produtos/${id}/desativar`, { method: 'PATCH' }),
 }
 
+/** RF02: upload real da imagem; a URL devolvida vai para Produto.foto. */
+export const fotos = {
+  enviar: (arquivo) => {
+    const dados = new FormData()
+    dados.append('arquivo', arquivo)
+    return api('/api/fotos', { method: 'POST', body: dados })
+  },
+}
+
+/** RF29: a regra de preço fica no backend, não replicada na tela. */
+export const precoSugerido = {
+  calcular: (produtoId, dados) =>
+    api(`/api/produtos/${produtoId}/preco-sugerido`, { method: 'POST', body: dados }),
+}
+
 export const categorias = {
   listar: () => api('/api/categorias'),
   buscar: (id) => api(`/api/categorias/${id}`),

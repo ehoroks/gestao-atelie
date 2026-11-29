@@ -74,6 +74,11 @@ public class ServicoCatalogo {
                 request.estoqueMinimo(), categoria, request.preco());
         produto.atualizarDados(request.nome(), categoria, request.tamanho(), request.cor(),
                 request.preco(), request.descricao(), request.foto());
+        // RF02: a quantidade informada no cadastro entra como movimento, para que
+        // o historico de estoque também registre o saldo inicial da peca.
+        if (request.quantidadeInicial() != null && request.quantidadeInicial().signum() > 0) {
+            produto.registrarEntrada(request.quantidadeInicial(), "Saldo inicial do cadastro");
+        }
         return ProdutoResponse.de(produtos.saveAndFlush(produto));
     }
 
@@ -102,7 +107,7 @@ public class ServicoCatalogo {
     @Transactional(readOnly = true)
     public List<ProdutoResponse> listarProdutos(String nome, Long categoriaId, Boolean ativo,
                                                 String cor, String tamanho, BigDecimal precoMin,
-                                                BigDecimal precoMax) {
+                                                BigDecimal precoMax, Boolean disponivel) {
         if (precoMin != null && precoMin.signum() < 0 || precoMax != null && precoMax.signum() < 0
                 || precoMin != null && precoMax != null && precoMin.compareTo(precoMax) > 0) {
             throw new RegraNegocioException("intervalo de preco invalido");
@@ -112,12 +117,43 @@ public class ServicoCatalogo {
                 .filter(p -> categoriaId == null || p.getCategoria() != null
                         && categoriaId.equals(p.getCategoria().getId()))
                 .filter(p -> ativo == null || p.isAtivo() == ativo)
+                .filter(p -> disponivel == null || p.estaDisponivel() == disponivel)
                 .filter(p -> contem(p.getCor(), cor))
                 .filter(p -> contem(p.getTamanho(), tamanho))
                 .filter(p -> precoMin == null || p.getPreco().compareTo(precoMin) >= 0)
                 .filter(p -> precoMax == null || p.getPreco().compareTo(precoMax) <= 0)
                 .sorted((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.getNome(), b.getNome()))
                 .map(ProdutoResponse::de).toList();
+    }
+
+    /** RF29: usa a mesma regra de ComposicaoPreco do dominio, sem mudar o cadastro. */
+    @Transactional(readOnly = true)
+    public PrecoSugeridoResponse calcularPrecoSugerido(Long produtoId, PrecoSugeridoRequest request) {
+        Produto produto = obterProduto(produtoId);
+        ComposicaoPreco composicao = new ComposicaoPreco(produto,
+                request.custosIndiretos(), request.margemLucro());
+
+        List<PrecoSugeridoResponse.Material> materiais = request.materiais().stream()
+                .map(material -> {
+                    Insumo insumo = obterInsumo(material.insumoId());
+                    composicao.adicionarMaterial(insumo, material.quantidade());
+                    return new PrecoSugeridoResponse.Material(
+                            insumo.getId(), insumo.getNome(), insumo.getUnidadeMedida(),
+                            material.quantidade(), insumo.getCustoUnitario(),
+                            insumo.getCustoUnitario().multiply(material.quantidade()));
+                })
+                .toList();
+
+        BigDecimal sugerido = composicao.calcularPrecoSugerido();
+        if (request.precoAjustado() != null) {
+            composicao.ajustarPreco(request.precoAjustado());
+        }
+        BigDecimal precoFinal = composicao.getPrecoAjustado() != null
+                ? composicao.getPrecoAjustado() : sugerido;
+
+        return new PrecoSugeridoResponse(produto.getId(), produto.getNome(), materiais,
+                composicao.calcularCustoMateriais(), request.custosIndiretos(),
+                request.margemLucro(), sugerido, composicao.getPrecoAjustado(), precoFinal);
     }
 
     @Transactional

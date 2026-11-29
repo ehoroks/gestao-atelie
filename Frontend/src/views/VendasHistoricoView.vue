@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import EstadoVazio from '../components/EstadoVazio.vue'
 import { vendas, FORMAS_PAGAMENTO, SITUACOES_VENDA } from '../services/atelie'
@@ -16,13 +16,42 @@ import { dataHora, moeda } from '../utils/formato'
  *
  * O cancelamento (RF22) não tem tela no protótipo, mas o endpoint existe e o
  * requisito é obrigatório, então entra como ação da própria lista.
+ *
+ * HU25 pede localizar por período ou cliente. Não há seção de clientes (RF17/
+ * RF18 ficaram fora), então a lista de opções vem dos próprios clienteId das
+ * vendas e a consulta usa o endpoint /historico/clientes/{id}.
  */
 const router = useRouter()
 const ehAdmin = computed(() => usuarioAtual.value?.perfil === 'ADMIN')
 
+const BALCAO = 'BALCAO'
+const todasVendas = ref([])
 const lista = ref([])
 const carregando = ref(true)
 const busca = ref('')
+const periodoInicio = ref('')
+const periodoFim = ref('')
+const clienteId = ref(null)
+
+const opcoesCliente = computed(() => {
+  const ids = [...new Set(todasVendas.value.map((v) => v.clienteId).filter((id) => id != null))]
+    .sort((a, b) => a - b)
+  return [
+    { value: BALCAO, title: 'Balcão (sem cliente)' },
+    ...ids.map((id) => ({ value: id, title: `Cliente #${id}` })),
+  ]
+})
+
+const temFiltros = computed(() =>
+  Boolean(busca.value.trim() || periodoInicio.value || periodoFim.value || clienteId.value !== null),
+)
+
+function noPeriodo(venda) {
+  const dia = String(venda.criadoEm ?? '').slice(0, 10)
+  if (!dia) return true
+  return (!periodoInicio.value || dia >= periodoInicio.value)
+    && (!periodoFim.value || dia <= periodoFim.value)
+}
 
 const cancelando = ref(null)
 const motivoCancelamento = ref('')
@@ -30,13 +59,14 @@ const salvandoCancelamento = ref(false)
 
 const filtradas = computed(() => {
   const termo = busca.value.trim().toLowerCase()
-  if (!termo) return lista.value
-  return lista.value.filter((v) =>
-    [String(v.id), moeda(v.valorFinal), dataHora(v.criadoEm), SITUACOES_VENDA[v.situacao]]
+  return lista.value.filter((v) => {
+    if (!noPeriodo(v)) return false
+    if (!termo) return true
+    return [String(v.id), moeda(v.valorFinal), dataHora(v.criadoEm), SITUACOES_VENDA[v.situacao]]
       .join(' ')
       .toLowerCase()
-      .includes(termo),
-  )
+      .includes(termo)
+  })
 })
 
 function corSituacao(situacao) {
@@ -54,8 +84,14 @@ function pagamento(valor) {
 async function carregar() {
   carregando.value = true
   try {
-    const historico = await vendas.historico()
-    lista.value = [...historico].sort((a, b) =>
+    todasVendas.value = await vendas.historico()
+    let base = todasVendas.value
+    if (clienteId.value === BALCAO) {
+      base = todasVendas.value.filter((v) => v.clienteId == null)
+    } else if (clienteId.value !== null) {
+      base = await vendas.historicoDoCliente(clienteId.value)
+    }
+    lista.value = [...base].sort((a, b) =>
       String(b.criadoEm ?? '').localeCompare(String(a.criadoEm ?? '')),
     )
   } catch (erro) {
@@ -64,6 +100,18 @@ async function carregar() {
     carregando.value = false
   }
 }
+
+function limparFiltros() {
+  const clienteAnterior = clienteId.value
+  busca.value = ''
+  periodoInicio.value = ''
+  periodoFim.value = ''
+  clienteId.value = null
+  // Se o cliente mudou, o watch já recarrega; senão, só o texto/período mudou.
+  if (clienteAnterior === null) carregar()
+}
+
+watch(clienteId, carregar)
 
 function abrir(venda) {
   if (venda.situacao === 'EM_ABERTO') {
@@ -97,11 +145,39 @@ onMounted(carregar)
     <v-text-field
       v-model="busca"
       label="Pesquisar"
-      placeholder="Número, período ou valor"
+      placeholder="Número ou valor"
       prepend-inner-icon="mdi-magnify"
       clearable
-      class="mb-4"
     />
+
+    <v-row dense>
+      <v-col cols="12" sm="4">
+        <v-text-field v-model="periodoInicio" label="De" type="date" clearable />
+      </v-col>
+      <v-col cols="12" sm="4">
+        <v-text-field v-model="periodoFim" label="Até" type="date" clearable />
+      </v-col>
+      <v-col cols="12" sm="4">
+        <v-select
+          v-model="clienteId"
+          :items="opcoesCliente"
+          label="Cliente"
+          clearable
+          no-data-text="Nenhuma venda com cliente"
+        />
+      </v-col>
+    </v-row>
+
+    <v-btn
+      v-if="temFiltros"
+      variant="text"
+      size="small"
+      prepend-icon="mdi-filter-remove-outline"
+      class="mb-2 text-none"
+      @click="limparFiltros"
+    >
+      Limpar filtros
+    </v-btn>
 
     <h2 class="subtitulo-secao mb-3">Vendas recentes</h2>
 
@@ -110,10 +186,13 @@ onMounted(carregar)
     <EstadoVazio
       v-else-if="!filtradas.length"
       icone="mdi-receipt-text-outline"
-      :titulo="busca ? 'Nada encontrado' : 'Nenhuma venda registrada'"
-      :descricao="busca ? 'Tente outro termo.' : 'As vendas aparecerão aqui depois de finalizadas.'"
+      :titulo="temFiltros ? 'Nada encontrado' : 'Nenhuma venda registrada'"
+      :descricao="temFiltros ? 'Ajuste ou remova os filtros.' : 'As vendas aparecerão aqui depois de finalizadas.'"
     >
-      <v-btn v-if="!busca" to="/vendas/nova" color="primary" variant="tonal">Nova venda</v-btn>
+      <v-btn v-if="temFiltros" color="primary" variant="tonal" @click="limparFiltros">
+        Limpar filtros
+      </v-btn>
+      <v-btn v-else to="/vendas/nova" color="primary" variant="tonal">Nova venda</v-btn>
     </EstadoVazio>
 
     <v-row v-else dense>

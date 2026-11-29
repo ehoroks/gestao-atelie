@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ItemLista from '../components/ItemLista.vue'
 import EstadoVazio from '../components/EstadoVazio.vue'
-import { insumos, produtos } from '../services/atelie'
+import { categorias, insumos, produtos } from '../services/atelie'
 import { avisarErro } from '../composables/aviso'
 import { moeda, quantidade as fmtQuantidade } from '../utils/formato'
 
@@ -23,14 +23,41 @@ const carregando = ref(false)
 const itens = ref([])
 const selecionado = ref(null)
 
+// RF06/HU07: filtros de categoria, tamanho e disponibilidade.
+const listaCategorias = ref([])
+const categoriaId = ref(null)
+const tamanho = ref('')
+const disponivel = ref(null)
+
+const OPCOES_DISPONIBILIDADE = [
+  { value: true, title: 'Disponível' },
+  { value: false, title: 'Indisponível' },
+]
+
 const ehProduto = computed(() => aba.value === 'PRODUTO')
+const temFiltros = computed(() =>
+  Boolean(busca.value.trim() || categoriaId.value !== null || tamanho.value.trim() || disponivel.value !== null),
+)
+
+function limparFiltros() {
+  busca.value = ''
+  categoriaId.value = null
+  tamanho.value = ''
+  disponivel.value = null
+}
 
 async function carregar() {
   carregando.value = true
   try {
     const nome = busca.value.trim() || undefined
     itens.value = ehProduto.value
-      ? await produtos.listar({ nome, ativo: true })
+      ? await produtos.listar({
+          nome,
+          ativo: true,
+          categoriaId: categoriaId.value,
+          tamanho: tamanho.value.trim() || undefined,
+          disponivel: disponivel.value,
+        })
       : await insumos.listar(nome)
   } catch (erro) {
     avisarErro(erro)
@@ -60,9 +87,16 @@ watch(busca, () => {
   clearTimeout(temporizador)
   temporizador = setTimeout(carregar, 300)
 })
-watch(aba, carregar)
+watch([aba, categoriaId, tamanho, disponivel], carregar)
 
-onMounted(carregar)
+onMounted(async () => {
+  try {
+    listaCategorias.value = await categorias.listar()
+  } catch (erro) {
+    avisarErro(erro)
+  }
+  await carregar()
+})
 </script>
 
 <template>
@@ -86,8 +120,50 @@ onMounted(carregar)
       :label="ehProduto ? 'Pesquisar peça' : 'Pesquisar material'"
       prepend-inner-icon="mdi-magnify"
       clearable
-      class="mb-4"
     />
+
+    <template v-if="ehProduto">
+      <v-row dense>
+        <v-col cols="12" sm="4">
+          <v-select
+            v-model="categoriaId"
+            :items="listaCategorias"
+            item-title="nome"
+            item-value="id"
+            label="Categoria"
+            clearable
+            no-data-text="Nenhuma categoria cadastrada"
+          />
+        </v-col>
+        <v-col cols="12" sm="4">
+          <v-text-field
+            v-model="tamanho"
+            label="Tamanho"
+            placeholder="M"
+            clearable
+          />
+        </v-col>
+        <v-col cols="12" sm="4">
+          <v-select
+            v-model="disponivel"
+            :items="OPCOES_DISPONIBILIDADE"
+            label="Disponibilidade"
+            clearable
+          />
+        </v-col>
+      </v-row>
+
+      <v-btn
+        v-if="temFiltros"
+        variant="text"
+        size="small"
+        prepend-icon="mdi-filter-remove-outline"
+        class="mb-3 text-none"
+        @click="limparFiltros"
+      >
+        Limpar filtros
+      </v-btn>
+    </template>
 
     <div v-if="carregando" class="d-flex flex-column ga-3">
       <v-skeleton-loader v-for="n in 4" :key="n" type="list-item-avatar-two-line" rounded="lg" />
@@ -96,11 +172,19 @@ onMounted(carregar)
     <EstadoVazio
       v-else-if="!itens.length"
       :icone="ehProduto ? 'mdi-hanger' : 'mdi-content-cut'"
-      :titulo="busca ? 'Nada encontrado' : ehProduto ? 'Nenhuma peça cadastrada' : 'Nenhum material cadastrado'"
-      :descricao="busca ? 'Tente outro termo de busca.' : 'Cadastre o primeiro para começar a controlar o estoque.'"
+      :titulo="temFiltros ? 'Nada encontrado' : ehProduto ? 'Nenhuma peça cadastrada' : 'Nenhum material cadastrado'"
+      :descricao="temFiltros ? 'Ajuste ou remova os filtros.' : 'Cadastre o primeiro para começar a controlar o estoque.'"
     >
       <v-btn
-        v-if="!busca"
+        v-if="temFiltros"
+        variant="tonal"
+        color="primary"
+        @click="limparFiltros"
+      >
+        Limpar filtros
+      </v-btn>
+      <v-btn
+        v-else-if="!busca"
         :to="ehProduto ? '/produtos/novo' : '/insumos/novo'"
         color="primary"
         variant="tonal"

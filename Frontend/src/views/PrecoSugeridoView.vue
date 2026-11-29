@@ -1,33 +1,24 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import CartaoResumo from '../components/CartaoResumo.vue'
-import { insumos, produtos } from '../services/atelie'
+import { insumos, precoSugerido, produtos } from '../services/atelie'
 import { avisarErro, executar } from '../composables/aviso'
 import { moeda, paraNumero, quantidade as fmtQuantidade } from '../utils/formato'
 
 /**
  * Tela "Preço sugerido" do protótipo (RF29).
  *
- * Fio solto grande: a regra existe e está testada no backend
- * (catalogo/ComposicaoPreco.java), mas nenhum controller a expõe — ela só é
- * alcançável por dentro de ServicoEncomenda. Enquanto não houver um
- * POST /api/produtos/{id}/preco-sugerido, o cálculo é feito aqui, replicando
- * a fórmula do domínio exatamente:
- *
- *   custoMateriais = Σ (custoUnitario × quantidadeUsada)
- *   preco = custoMateriais × (1 + indiretos/100) × (1 + lucro/100)
- *
- * arredondado em 2 casas, HALF_UP. Conferido contra os números do próprio
- * protótipo: 47,00 × 1,10 × 1,60 = 82,72.
- *
- * "Margem" aqui é acréscimo sobre o custo (markup), não margem líquida sobre
- * o preço final — é o que o comentário de ComposicaoPreco define, e o próprio
- * backend marca como "revisar com a cliente antes da homologação".
+ * A regra saiu da tela e passou a viver no backend: POST
+ * /api/produtos/{id}/preco-sugerido usa a mesma ComposicaoPreco do domínio.
+ * Aqui só montamos o payload e mostramos o resultado. "Margem" é acréscimo
+ * sobre o custo (markup), não percentual do preço final.
  */
 const catalogo = ref([])
 const listaInsumos = ref([])
 const carregando = ref(true)
+const calculando = ref(false)
 const aplicando = ref(false)
+const resultado = ref(null)
 
 const produtoId = ref(null)
 const materiais = ref([])
@@ -37,29 +28,59 @@ const custosIndiretos = ref('10')
 const margemLucro = ref('60')
 const precoAjustado = ref('')
 
-function arredondar2(valor) {
-  return Math.round((valor + Number.EPSILON) * 100) / 100
-}
+let sequencia = 0
+let temporizador
+
+const produtoSelecionado = computed(() =>
+  catalogo.value.find((p) => p.id === produtoId.value) ?? null,
+)
 
 const custoMateriais = computed(() =>
   materiais.value.reduce((soma, m) => soma + Number(m.custoUnitario) * m.quantidade, 0),
 )
 
-const precoSugerido = computed(() => {
-  if (!materiais.value.length) return null
-  const indiretos = Math.max(0, paraNumero(custosIndiretos.value) ?? 0)
-  const lucro = Math.max(0, paraNumero(margemLucro.value) ?? 0)
-  return arredondar2(custoMateriais.value * (1 + indiretos / 100) * (1 + lucro / 100))
-})
+const precoFinal = computed(() => resultado.value?.precoFinal ?? null)
 
-const precoFinal = computed(() => {
-  const ajustado = paraNumero(precoAjustado.value)
-  return ajustado !== null && ajustado >= 0 ? arredondar2(ajustado) : precoSugerido.value
-})
+function corpo() {
+  if (!produtoId.value || !materiais.value.length) return null
+  const ajuste = paraNumero(precoAjustado.value)
+  return {
+    materiais: materiais.value.map((m) => ({ insumoId: m.insumoId, quantidade: m.quantidade })),
+    custosIndiretos: Math.max(0, paraNumero(custosIndiretos.value) ?? 0),
+    margemLucro: Math.max(0, paraNumero(margemLucro.value) ?? 0),
+    precoAjustado: ajuste === null ? null : Math.max(0, ajuste),
+  }
+}
 
-const produtoSelecionado = computed(() =>
-  catalogo.value.find((p) => p.id === produtoId.value) ?? null,
-)
+async function recalcular() {
+  const dados = corpo()
+  const atual = ++sequencia
+  if (!dados) {
+    resultado.value = null
+    calculando.value = false
+    return
+  }
+
+  calculando.value = true
+  try {
+    const resposta = await precoSugerido.calcular(produtoId.value, dados)
+    // Descarta respostas antigas: a proprietária pode mudar os campos rápido.
+    if (atual === sequencia) resultado.value = resposta
+  } catch (erro) {
+    if (atual === sequencia) {
+      resultado.value = null
+      avisarErro(erro)
+    }
+  } finally {
+    if (atual === sequencia) calculando.value = false
+  }
+}
+
+function agendarCalculo() {
+  resultado.value = null
+  clearTimeout(temporizador)
+  temporizador = setTimeout(recalcular, 250)
+}
 
 async function carregar() {
   carregando.value = true
@@ -93,7 +114,7 @@ function adicionarMaterial() {
 
 async function aplicarAoProduto() {
   if (!produtoSelecionado.value) return avisarErro('Escolha a peça primeiro.')
-  if (precoFinal.value === null) return avisarErro('Adicione ao menos um material.')
+  if (!resultado.value) return avisarErro('Adicione ao menos um material.')
 
   const p = produtoSelecionado.value
   const atualizado = await executar(
@@ -102,19 +123,20 @@ async function aplicarAoProduto() {
       produtos.editar(p.id, {
         nome: p.nome,
         categoriaId: p.categoriaId ?? null,
-        preco: precoFinal.value,
+        preco: resultado.value.precoFinal,
         tamanho: p.tamanho ?? null,
         cor: p.cor ?? null,
         descricao: p.descricao ?? null,
         foto: p.foto ?? null,
       }),
-    `Preço de ${p.nome} atualizado para ${moeda(precoFinal.value)}.`,
+    `Preço de ${p.nome} atualizado para ${moeda(resultado.value.precoFinal)}.`,
   )
   if (atualizado) {
     catalogo.value = catalogo.value.map((item) => (item.id === p.id ? atualizado : item))
   }
 }
 
+watch([produtoId, materiais, custosIndiretos, margemLucro, precoAjustado], agendarCalculo, { deep: true })
 onMounted(carregar)
 </script>
 
@@ -213,12 +235,16 @@ onMounted(carregar)
       persistent-hint
     />
 
-    <CartaoResumo rotulo="Custo dos materiais" :valor="moeda(custoMateriais)" />
+    <CartaoResumo
+      rotulo="Custo dos materiais"
+      :valor="moeda(resultado?.custoMateriais ?? custoMateriais)"
+    />
     <CartaoResumo
       rotulo="Preço sugerido"
-      :valor="precoSugerido === null ? '—' : moeda(precoSugerido)"
+      :valor="resultado ? moeda(resultado.precoSugerido) : '—'"
       destaque
     />
+    <div v-if="calculando" class="texto-auxiliar">Calculando na API…</div>
 
     <v-text-field
       v-model="precoAjustado"
@@ -243,15 +269,14 @@ onMounted(carregar)
       variant="flat"
       color="primary"
       :loading="aplicando"
-      :disabled="!produtoSelecionado || precoFinal === null"
+      :disabled="!produtoSelecionado || precoFinal === null || calculando"
       @click="aplicarAoProduto"
     >
       Aplicar {{ precoFinal === null ? '' : moeda(precoFinal) }} à peça
     </v-btn>
 
     <p class="texto-auxiliar">
-      O cálculo é feito no aplicativo porque a API ainda não expõe a regra de
-      preço sugerido. A fórmula é a mesma do backend.
+      O cálculo é feito pela API, com a mesma regra de composição de custos do backend.
     </p>
   </div>
 </template>

@@ -1,5 +1,7 @@
 package br.com.atelie.catalogo;
 
+import br.com.atelie.catalogo.dto.PrecoSugeridoRequest;
+import br.com.atelie.catalogo.dto.PrecoSugeridoResponse;
 import br.com.atelie.catalogo.dto.ProdutoCadastroRequest;
 import br.com.atelie.catalogo.dto.ProdutoEdicaoRequest;
 import br.com.atelie.catalogo.dto.ProdutoResponse;
@@ -22,11 +24,20 @@ public class ProdutoController {
                                        @RequestParam(required = false) String cor,
                                        @RequestParam(required = false) String tamanho,
                                        @RequestParam(required = false) BigDecimal precoMin,
-                                       @RequestParam(required = false) BigDecimal precoMax) {
-        return servico.listarProdutos(nome, categoriaId, ativo, cor, tamanho, precoMin, precoMax);
+                                       @RequestParam(required = false) BigDecimal precoMax,
+                                       @RequestParam(required = false) Boolean disponivel) {
+        return servico.listarProdutos(nome, categoriaId, ativo, cor, tamanho, precoMin, precoMax,
+                disponivel);
     }
 
     @GetMapping("/{id}") public ProdutoResponse buscar(@PathVariable Long id) { return servico.buscarProduto(id); }
+
+    /** RF29: calcula o preco sugerido na API, sem alterar o cadastro da peca. */
+    @PostMapping("/{id}/preco-sugerido")
+    public PrecoSugeridoResponse precoSugerido(@PathVariable Long id,
+                                               @Valid @RequestBody PrecoSugeridoRequest request) {
+        return servico.calcularPrecoSugerido(id, request);
+    }
 
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public ProdutoResponse criar(@Valid @RequestBody ProdutoCadastroRequest request) { return servico.criarProduto(request); }

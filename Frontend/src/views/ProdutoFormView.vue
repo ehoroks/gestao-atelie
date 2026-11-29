@@ -1,23 +1,16 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { categorias as apiCategorias, produtos, UNIDADES } from '../services/atelie'
+import { categorias as apiCategorias, fotos, produtos, UNIDADES } from '../services/atelie'
 import { avisarErro, executar } from '../composables/aviso'
 import { paraNumero } from '../utils/formato'
 
 /**
  * Telas "Nova peça" e "Editar peça" do protótipo, no mesmo componente.
  *
- * Dois fios soltos remendados aqui:
- *
- * 1. O protótipo tem um campo "Quantidade". A API não aceita quantidade no
- *    cadastro: ProdutoCadastroRequest pede unidadeMedida e estoqueMinimo, e o
- *    saldo só muda por movimentação de estoque. O campo virou "Estoque mínimo"
- *    mais "Unidade de medida", com um atalho para registrar a entrada inicial.
- *
- * 2. O botão "Adicionar foto" não tem para onde enviar o arquivo: o upload é
- *    da trilha J (Supabase Storage), ainda não implementada. O backend guarda
- *    apenas uma URL em `foto`, então o campo é uma URL, com prévia.
+ * RF02: o cadastro envia quantidadeInicial (o backend registra como entrada no
+ * estoque) e a foto é um arquivo real: POST /api/fotos devolve a URL que vai
+ * para Produto.foto. A edição mostra a foto atual e permite trocá-la.
  */
 const route = useRoute()
 const router = useRouter()
@@ -27,7 +20,9 @@ const editando = computed(() => Boolean(id.value))
 
 const carregando = ref(false)
 const salvando = ref(false)
+const enviandoFoto = ref(false)
 const listaCategorias = ref([])
+const arquivoFoto = ref(null)
 
 const form = ref({
   nome: '',
@@ -39,6 +34,7 @@ const form = ref({
   foto: '',
   unidadeMedida: 'UN',
   estoqueMinimo: '1',
+  quantidadeInicial: '1',
 })
 
 async function carregar() {
@@ -69,8 +65,10 @@ async function carregar() {
 function validar() {
   if (!form.value.nome.trim()) return 'Informe o nome da peça.'
   if (paraNumero(form.value.preco) === null) return 'Informe um preço válido.'
-  if (!editando.value && paraNumero(form.value.estoqueMinimo) === null) {
-    return 'Informe o estoque mínimo.'
+  if (!editando.value) {
+    if (paraNumero(form.value.estoqueMinimo) === null) return 'Informe o estoque mínimo.'
+    const quantidade = paraNumero(form.value.quantidadeInicial)
+    if (quantidade === null || quantidade < 0) return 'Informe uma quantidade inicial válida.'
   }
   return null
 }
@@ -98,7 +96,16 @@ async function salvar() {
         ...base,
         unidadeMedida: form.value.unidadeMedida,
         estoqueMinimo: paraNumero(form.value.estoqueMinimo),
+        quantidadeInicial: paraNumero(form.value.quantidadeInicial),
       }
+
+  // Envia o arquivo antes da peça: o campo foto espera a URL devolvida.
+  if (arquivoFoto.value) {
+    const enviada = await executar(enviandoFoto, () => fotos.enviar(arquivoFoto.value))
+    if (!enviada) return
+    form.value.foto = enviada.url
+    corpo.foto = enviada.url
+  }
 
   const salvo = await executar(
     salvando,
@@ -107,14 +114,8 @@ async function salvar() {
   )
 
   if (!salvo) return
-
-  // Recém-criada, a peça fica com saldo zero. Levar direto à entrada evita
-  // que a proprietária cadastre a peça e não entenda por que o estoque é 0.
-  if (!editando.value) {
-    router.replace({ name: 'estoque-entrada', params: { id: salvo.id }, query: { inicial: '1' } })
-  } else {
-    router.back()
-  }
+  arquivoFoto.value = null
+  router.push({ name: 'estoque' })
 }
 
 async function desativar() {
@@ -176,18 +177,28 @@ onMounted(carregar)
         hint="Abaixo dessa quantidade a peça aparece no alerta de estoque baixo."
         persistent-hint
       />
+      <v-text-field
+        v-model="form.quantidadeInicial"
+        label="Quantidade inicial *"
+        inputmode="decimal"
+        hint="Já entra no estoque e fica registrada nas movimentações."
+        persistent-hint
+      />
     </template>
 
     <v-textarea v-model="form.descricao" label="Descrição" maxlength="1000" />
 
-    <v-text-field
-      v-model="form.foto"
-      label="URL da foto"
-      placeholder="https://..."
-      maxlength="500"
-      prepend-inner-icon="mdi-image-outline"
-      hint="O envio de arquivo depende do Supabase Storage, ainda não implementado."
+    <v-file-input
+      v-model="arquivoFoto"
+      label="Foto da peça"
+      accept="image/jpeg,image/png,image/webp,image/gif"
+      prepend-icon="mdi-camera"
+      :loading="enviandoFoto"
+      :disabled="salvando"
+      hint="JPG, PNG, WEBP ou GIF, até 2 MB."
       persistent-hint
+      show-size
+      clearable
     />
 
     <v-img
@@ -200,7 +211,7 @@ onMounted(carregar)
     />
 
     <p v-if="!editando" class="texto-auxiliar">
-      A peça é criada com estoque zerado. Na próxima tela você registra a quantidade inicial.
+      A quantidade informada já entra no estoque; não é preciso registrar uma entrada depois.
     </p>
 
     <div class="d-flex flex-wrap ga-3 mt-2">
