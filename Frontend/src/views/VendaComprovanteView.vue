@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ItemLista from '../components/ItemLista.vue'
 import CartaoResumo from '../components/CartaoResumo.vue'
-import { produtos, vendas, FORMAS_PAGAMENTO } from '../services/atelie'
+import { produtos, vendas, FORMAS_PAGAMENTO, SITUACOES_VENDA } from '../services/atelie'
 import { avisarErro, avisarSucesso } from '../composables/aviso'
 import { dataHora, moeda, quantidade as fmtQuantidade } from '../utils/formato'
 
@@ -20,6 +20,17 @@ const carregando = ref(true)
 const numero = computed(() => String(venda.value?.id ?? '').padStart(6, '0'))
 const rotuloPagamento = computed(
   () => FORMAS_PAGAMENTO.find((f) => f.value === venda.value?.formaPagamento)?.title ?? '—',
+)
+const rotuloSituacao = computed(
+  () => SITUACOES_VENDA[venda.value?.situacao] ?? venda.value?.situacao ?? '—',
+)
+const corSituacao = computed(() => ({
+  CONCLUIDA: 'situacao-pronta',
+  CANCELADA: 'situacao-parado',
+  EM_ABERTO: 'situacao-producao',
+}[venda.value?.situacao] ?? 'situacao-neutra'))
+const rotuloValor = computed(() =>
+  venda.value?.situacao === 'CANCELADA' ? 'Valor cancelado' : 'Total pago',
 )
 
 async function carregar() {
@@ -67,9 +78,16 @@ function montarTextoLocal() {
         `${i.quantidade} × ${moeda(i.precoUnitario)} = ${moeda(i.subtotal)}`,
     ),
     '',
+    `Situação: ${rotuloSituacao.value}`,
     `Desconto: ${moeda(venda.value?.desconto ?? 0)}`,
     `Pagamento: ${rotuloPagamento.value}`,
-    `Total pago: ${moeda(venda.value?.valorFinal)}`,
+    ...(venda.value?.situacao === 'CANCELADA'
+      ? [
+          `Cancelada em: ${dataHora(venda.value?.canceladaEm)}`,
+          `Motivo: ${venda.value?.motivoCancelamento ?? '—'}`,
+        ]
+      : []),
+    `${rotuloValor.value}: ${moeda(venda.value?.valorFinal)}`,
   ]
   return linhas.join('\n')
 }
@@ -80,8 +98,8 @@ onMounted(carregar)
 <template>
   <div v-if="!carregando && venda" class="d-flex flex-column ga-4">
     <div>
-      <div class="subtitulo-secao" style="color: rgb(var(--v-theme-situacao-pronta))">
-        Venda concluída
+      <div class="subtitulo-secao" :style="`color: rgb(var(--v-theme-${corSituacao}))`">
+        Venda {{ rotuloSituacao.toLowerCase() }}
       </div>
       <div class="text-body-1 font-weight-medium mt-1">Comprovante #{{ numero }}</div>
       <div class="texto-auxiliar">{{ dataHora(venda.criadoEm) }}</div>
@@ -104,7 +122,7 @@ onMounted(carregar)
       <div class="text-body-1">Pagamento: {{ rotuloPagamento }}</div>
     </div>
 
-    <CartaoResumo rotulo="Total pago" :valor="moeda(venda.valorFinal)" destaque />
+    <CartaoResumo :rotulo="rotuloValor" :valor="moeda(venda.valorFinal)" destaque />
 
     <div class="d-flex flex-wrap ga-3">
       <v-btn variant="tonal" color="primary" class="flex-grow-1" @click="compartilhar">

@@ -10,9 +10,8 @@ import { data as fmtData, dataHora, hojeISO, inicioDoMesISO, moeda } from '../ut
 /**
  * Tela "Relatório de vendas" do protótipo, cobrindo RF25, RF26 e RF27.
  *
- * O protótipo mostra só o faturamento por semana. Os dois botões do histórico
- * ("Relatório de vendas" e "Faturamento") viraram abas daqui, e "Mais
- * vendidos" foi acrescentado porque o RF27 e o endpoint já existem sem tela.
+ * O botão "Relatório de vendas" do histórico abre esta tela, que reúne as
+ * abas Faturamento, Vendas e Mais vendidos (RF27).
  *
  * Toda esta rota é ADMIN-only no SecurityConfig; o guard do router já barra
  * antes de chamar a API.
@@ -34,7 +33,6 @@ const AGRUPAMENTOS = [
   { value: 'DIA', title: 'Por dia' },
   { value: 'SEMANA', title: 'Por semana' },
   { value: 'MES', title: 'Por mês' },
-  { value: 'PERIODO', title: 'Período inteiro' },
 ]
 
 const totalFaturamento = computed(() =>
@@ -49,7 +47,6 @@ const maiorFaturamento = computed(() =>
 
 function rotuloPeriodo(periodo, indice) {
   if (agruparPor.value === 'SEMANA') return `Semana ${indice + 1}`
-  if (agruparPor.value === 'PERIODO') return 'Período'
   return fmtData(periodo.inicio)
 }
 
@@ -60,7 +57,8 @@ async function gerar() {
   carregando.value = true
   try {
     if (aba.value === 'faturamento') {
-      periodos.value = await relatorios.faturamento(inicio.value, fim.value, agruparPor.value)
+      const dados = await relatorios.faturamento(inicio.value, fim.value, agruparPor.value)
+      periodos.value = dados.filter((periodo) => Number(periodo.quantidadeVendas) > 0)
     } else if (aba.value === 'vendas') {
       listaVendas.value = await relatorios.vendas(inicio.value, fim.value)
     } else {

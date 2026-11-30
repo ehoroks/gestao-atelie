@@ -69,6 +69,10 @@ const filtradas = computed(() => {
   })
 })
 
+const limite = ref(10)
+const exibidas = computed(() => filtradas.value.slice(0, limite.value))
+const restantes = computed(() => Math.max(0, filtradas.value.length - exibidas.value.length))
+
 function corSituacao(situacao) {
   return {
     CONCLUIDA: 'situacao-pronta',
@@ -83,6 +87,7 @@ function pagamento(valor) {
 
 async function carregar() {
   carregando.value = true
+  limite.value = 10
   try {
     todasVendas.value = await vendas.historico()
     let base = todasVendas.value
@@ -112,6 +117,10 @@ function limparFiltros() {
 }
 
 watch(clienteId, carregar)
+
+watch([busca, periodoInicio, periodoFim, clienteId], () => {
+  limite.value = 10
+})
 
 function abrir(venda) {
   if (venda.situacao === 'EM_ABERTO') {
@@ -196,7 +205,7 @@ onMounted(carregar)
     </EstadoVazio>
 
     <v-row v-else dense>
-      <v-col v-for="venda in filtradas" :key="venda.id" cols="12" md="6">
+      <v-col v-for="venda in exibidas" :key="venda.id" cols="12" md="6">
         <v-card variant="outlined" rounded="lg" link @click="abrir(venda)">
           <v-card-text class="d-flex align-center ga-3">
             <v-avatar color="primary-container" size="40">
@@ -242,10 +251,18 @@ onMounted(carregar)
           </v-card-text>
         </v-card>
       </v-col>
+
+      <v-col v-if="restantes > 0" cols="12" class="d-flex justify-center mt-2">
+        <v-btn variant="tonal" color="primary" class="text-none" @click="limite += 10">
+          Carregar mais ({{ restantes }})
+        </v-btn>
+      </v-col>
+      <v-col v-else-if="filtradas.length > 10" cols="12" class="text-caption text-medium-emphasis text-center">
+        Mostrando todas as {{ filtradas.length }} vendas
+      </v-col>
     </v-row>
 
-    <!-- O protótipo tem dois botões que levam ao mesmo relatório, um por
-         vendas e outro por faturamento; viraram as duas abas daquela tela. -->
+    <!-- O relatório reúne vendas, faturamento e ranking numa única tela. -->
     <div v-if="ehAdmin" class="d-flex flex-wrap ga-3 mt-6">
       <v-btn
         :to="{ name: 'relatorios', query: { aba: 'vendas' } }"
@@ -254,14 +271,6 @@ onMounted(carregar)
         class="flex-grow-1"
       >
         Relatório de vendas
-      </v-btn>
-      <v-btn
-        :to="{ name: 'relatorios', query: { aba: 'faturamento' } }"
-        variant="tonal"
-        color="primary"
-        class="flex-grow-1"
-      >
-        Faturamento
       </v-btn>
     </div>
 
