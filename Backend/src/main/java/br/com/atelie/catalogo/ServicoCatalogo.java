@@ -156,6 +156,21 @@ public class ServicoCatalogo {
                 request.margemLucro(), sugerido, composicao.getPrecoAjustado(), precoFinal);
     }
 
+    /** Calcula e persiste o preco em uma unica transacao com bloqueio da peca. */
+    @Transactional
+    public ProdutoResponse aplicarPrecoSugerido(Long id, PrecoSugeridoRequest request) {
+        Produto produto = produtos.buscarPorIdParaAtualizacao(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Produto", id));
+        if (!produto.isAtivo()) {
+            throw new RegraNegocioException("nao e possivel precificar uma peca desativada");
+        }
+        // Mantem uma unica fonte de verdade: a mesma regra da previa da tela.
+        PrecoSugeridoResponse calculado = calcularPrecoSugerido(id, request);
+        produto.definirPreco(calculado.precoFinal());
+        produtos.flush();
+        return ProdutoResponse.de(produto);
+    }
+
     @Transactional
     public InsumoResponse criarInsumo(InsumoCadastroRequest request) {
         Insumo insumo = new Insumo(request.nome(), request.unidadeMedida(),

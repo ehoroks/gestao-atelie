@@ -75,7 +75,10 @@ function confirmarItem() {
   const preco = paraNumero(precoEscolhido.value)
   if (qtd === null || qtd <= 0) return avisarErro('Informe uma quantidade maior que zero.')
   if (preco === null || preco < 0) return avisarErro('Informe um preço válido.')
-  if (qtd > Number(produtoEscolhido.value.quantidade ?? 0)) {
+  const jaNoCarrinho = itens.value
+    .filter((item) => item.produtoId === produtoEscolhido.value.id)
+    .reduce((soma, item) => soma + item.quantidade, 0)
+  if (qtd + jaNoCarrinho > Number(produtoEscolhido.value.quantidade ?? 0)) {
     return avisarErro(
       `Estoque insuficiente: há ${fmtQuantidade(produtoEscolhido.value.quantidade, produtoEscolhido.value.unidadeMedida)} disponível.`,
     )
@@ -98,21 +101,18 @@ function remover(indice) {
 
 async function continuar() {
   if (!itens.value.length) return avisarErro('Adicione ao menos um produto à venda.')
+  if (!formaPagamento.value) return avisarErro('Escolha uma forma de pagamento.')
+  const descontoInformado = desconto.value.trim() === '' ? 0 : paraNumero(desconto.value)
+  if (descontoInformado === null || descontoInformado < 0 || descontoInformado > subtotal.value) {
+    return avisarErro('O desconto precisa estar entre zero e o subtotal.')
+  }
 
-  const venda = await executar(enviando, async () => {
-    const aberta = await vendas.abrir(clienteId.value)
-
-    for (const item of itens.value) {
-      await vendas.adicionarItem(aberta.id, item.produtoId, item.quantidade, item.precoUnitario)
-    }
-    if (descontoNumero.value > 0) {
-      await vendas.aplicarDesconto(aberta.id, descontoNumero.value)
-    }
-    if (formaPagamento.value) {
-      await vendas.definirFormaPagamento(aberta.id, formaPagamento.value)
-    }
-    return aberta
-  })
+  const venda = await executar(enviando, () => vendas.abrirCompleta({
+    clienteId: clienteId.value,
+    itens: itens.value.map(({ produtoId, quantidade }) => ({ produtoId, quantidade })),
+    desconto: descontoInformado,
+    formaPagamento: formaPagamento.value,
+  }))
 
   if (venda) router.push({ name: 'venda-finalizar', params: { id: venda.id } })
 }
@@ -166,7 +166,7 @@ async function continuar() {
     <v-select
       v-model="formaPagamento"
       :items="FORMAS_PAGAMENTO"
-      label="Forma de pagamento"
+      label="Forma de pagamento *"
       clearable
     />
 
@@ -177,7 +177,7 @@ async function continuar() {
       variant="flat"
       color="primary"
       :loading="enviando"
-      :disabled="!itens.length"
+      :disabled="!itens.length || !formaPagamento"
       @click="continuar"
     >
       Continuar
@@ -238,7 +238,8 @@ async function continuar() {
             />
             <v-text-field
               v-model="precoEscolhido"
-              label="Preço unitário (R$) *"
+              label="Preço do catálogo (R$)"
+              readonly
               inputmode="decimal"
               prefix="R$"
             />

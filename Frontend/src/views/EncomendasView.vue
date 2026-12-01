@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import EstadoVazio from '../components/EstadoVazio.vue'
 import { encomendas, situacaoEncomenda, SITUACOES_ENCOMENDA } from '../services/atelie'
 import { avisarErro } from '../composables/aviso'
-import { data as fmtData, moeda } from '../utils/formato'
+import { data as fmtData, moeda, hojeISO } from '../utils/formato'
 
 /**
  * Tela "Encomendas" do protótipo.
@@ -49,7 +49,7 @@ async function carregar() {
 
 function atrasada(encomenda) {
   if (!encomenda.pendente || !encomenda.dataPrevistaEntrega) return false
-  return encomenda.dataPrevistaEntrega < new Date().toISOString().slice(0, 10)
+  return encomenda.dataPrevistaEntrega < hojeISO()
 }
 
 watch(filtro, carregar)

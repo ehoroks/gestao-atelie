@@ -1,6 +1,7 @@
 package br.com.atelie.estoque;
 
 import br.com.atelie.comum.RecursoNaoEncontradoException;
+import br.com.atelie.catalogo.Insumo;
 import br.com.atelie.comum.RegraNegocioException;
 import br.com.atelie.estoque.dto.*;
 import org.springframework.stereotype.Service;
@@ -51,6 +52,22 @@ public class ServicoGestaoEstoque {
         ItemEstoque item = bloquear(id);
         int anterior = item.getHistorico().size();
         item.registrarEntrada(request.quantidade(), request.motivo());
+        persistirUltimaMovimentacao(item, anterior);
+        return EstoqueItemResponse.de(item);
+    }
+
+    /** Entrada e novo custo do material na mesma transacao (tudo ou nada). */
+    @Transactional
+    public EstoqueItemResponse entradaComCusto(Long id, EntradaComCustoRequest request) {
+        ItemEstoque item = bloquear(id);
+        if (request.custoUnitario() != null && !(item instanceof Insumo)) {
+            throw new RegraNegocioException("custo unitario so pode ser informado para materiais");
+        }
+        int anterior = item.getHistorico().size();
+        item.registrarEntrada(request.quantidade(), request.motivo());
+        if (item instanceof Insumo insumo && request.custoUnitario() != null) {
+            insumo.atualizarCustoUnitario(request.custoUnitario());
+        }
         persistirUltimaMovimentacao(item, anterior);
         return EstoqueItemResponse.de(item);
     }

@@ -32,6 +32,12 @@ public class EstoqueController {
         return servico.entrada(id, request);
     }
 
+    @PostMapping("/{id}/entradas-com-custo")
+    public EstoqueItemResponse entradaComCusto(@PathVariable Long id,
+                                                @Valid @RequestBody EntradaComCustoRequest request) {
+        return servico.entradaComCusto(id, request);
+    }
+
     @PostMapping("/{id}/saidas")
     public EstoqueItemResponse saida(@PathVariable Long id, @Valid @RequestBody MovimentarEstoqueRequest request) {
         return servico.saida(id, request);

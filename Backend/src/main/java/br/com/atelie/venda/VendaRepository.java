@@ -36,6 +36,11 @@ public interface VendaRepository extends JpaRepository<Venda, Long> {
     List<Venda> findAllBySituacaoAndCriadoEmGreaterThanEqualAndCriadoEmLessThanOrderByCriadoEmAscIdAsc(
             SituacaoVenda situacao, LocalDateTime inicio, LocalDateTime fimExclusivo);
 
+    /** Periodos financeiros usam a conclusao e nao a abertura da venda. */
+    @EntityGraph(attributePaths = "itens")
+    List<Venda> findAllBySituacaoAndConcluidaEmGreaterThanEqualAndConcluidaEmLessThanOrderByConcluidaEmAscIdAsc(
+            SituacaoVenda situacao, LocalDateTime inicio, LocalDateTime fimExclusivo);
+
     /** Serializa finalizacao/cancelamento para impedir baixa ou estorno duplicados. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from Venda v where v.id = :id")

@@ -59,7 +59,7 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   fotos:
     # Fora do banco e do repositorio; em producao aponte para um volume persistente.
-    diretorio: ${FOTOS_DIR:${java.io.tmpdir}/atelie-fotos}
+    diretorio: ${FOTOS_DIR:${user.home}/.cirinha-atelie/fotos}
   security:
     jwt:
       # Segredo HS256 com no minimo 32 caracteres (recomendado 64 aleatorios).
@@ -70,8 +70,8 @@ app:
   admin:
     # Bootstrap opcional do primeiro ADMIN. Sem estes valores o sistema inicia
     # sem usuario e nao ha como fazer login ate cria-los.
-    email: ${ADMIN_EMAIL:}
-    senha: ${ADMIN_SENHA:}
+    email: ${ADMIN_EMAIL:admin@atelie.local}
+    senha: ${ADMIN_SENHA:atelie123}
     nome: ${ADMIN_NOME:Administrador}
 
 # No Supabase, informe a URL JDBC do pooler com sslmode=require.

@@ -52,18 +52,14 @@ async function registrar() {
   const qtd = paraNumero(quantidade.value)
   if (qtd === null || qtd <= 0) return avisarErro('Informe uma quantidade maior que zero.')
 
+  const novoCusto = ehInsumo.value ? paraNumero(custoUnitario.value) : null
+  if (ehInsumo.value && (novoCusto === null || novoCusto < 0)) {
+    return avisarErro('Informe um custo unitario valido.')
+  }
   const ok = await executar(
     salvando,
-    async () => {
-      await estoque.entrada(id.value, qtd, motivo.value.trim() || null)
-
-      // Só chama o custo se o material existir e o valor tiver mudado.
-      const novoCusto = paraNumero(custoUnitario.value)
-      if (ehInsumo.value && novoCusto !== null && Number(custoOriginal.value) !== novoCusto) {
-        await insumos.atualizarCusto(id.value, novoCusto)
-      }
-      return true
-    },
+    () => estoque.entradaComCusto(id.value, qtd, motivo.value.trim() || null,
+      ehInsumo.value && Number(custoOriginal.value) !== novoCusto ? novoCusto : null),
     'Entrada registrada.',
   )
 

@@ -1,4 +1,5 @@
 import { api, query } from '../api'
+import { agoraLocalISO } from '../utils/formato'
 
 /**
  * Envelopes tipados da API. Os nomes de campo seguem exatamente os
@@ -31,6 +32,8 @@ export const fotos = {
 export const precoSugerido = {
   calcular: (produtoId, dados) =>
     api(`/api/produtos/${produtoId}/preco-sugerido`, { method: 'POST', body: dados }),
+  aplicar: (produtoId, dados) =>
+    api(`/api/produtos/${produtoId}/aplicar-preco-sugerido`, { method: 'POST', body: dados }),
 }
 
 export const categorias = {
@@ -57,6 +60,10 @@ export const estoque = {
   movimentacoes: (id) => api(`/api/estoque/${id}/movimentacoes`),
   entrada: (id, quantidade, motivo) =>
     api(`/api/estoque/${id}/entradas`, { method: 'POST', body: { quantidade, motivo } }),
+  entradaComCusto: (id, quantidade, motivo, custoUnitario) =>
+    api(`/api/estoque/${id}/entradas-com-custo`, {
+      method: 'POST', body: { quantidade, motivo, custoUnitario },
+    }),
   saida: (id, quantidade, motivo) =>
     api(`/api/estoque/${id}/saidas`, { method: 'POST', body: { quantidade, motivo } }),
   ajustar: (id, novaQuantidade, motivo) =>
@@ -64,6 +71,8 @@ export const estoque = {
 }
 
 export const vendas = {
+  abrirCompleta: (dados) =>
+    api('/api/vendas/completa', { method: 'POST', body: dados }),
   abrir: (clienteId) =>
     api('/api/vendas', { method: 'POST', body: clienteId ? { clienteId } : {} }),
   listar: () => api('/api/vendas'),
@@ -85,7 +94,7 @@ export const vendas = {
   cancelar: (id, motivo) =>
     api(`/api/vendas/${id}/cancelar`, {
       method: 'POST',
-      body: { data: new Date().toISOString().slice(0, 19), motivo },
+      body: { data: agoraLocalISO(), motivo },
     }),
   comprovante: (id) => api(`/api/vendas/${id}/comprovante`),
 }
@@ -104,6 +113,7 @@ export const encomendas = {
   criar: (dados) => api('/api/encomendas', { method: 'POST', body: dados }),
   atualizarSituacao: (id, situacao) =>
     api(`/api/encomendas/${id}/situacao`, { method: 'PATCH', body: { situacao } }),
+  editar: (id, dados) => api(`/api/encomendas/${id}`, { method: 'PUT', body: dados }),
 }
 
 /** Exige perfil ADMIN no backend. */
