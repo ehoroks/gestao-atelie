@@ -65,6 +65,10 @@ public class Venda {
     @Column(name = "criado_em", nullable = false, updatable = false)
     private LocalDateTime criadoEm;
 
+    /** Instante em que a venda efetivamente foi concluida, nao quando foi aberta. */
+    @Column(name = "concluida_em")
+    private LocalDateTime concluidaEm;
+
     @Column(name = "cancelada_em")
     private LocalDateTime canceladaEm;
 
@@ -144,6 +148,7 @@ public class Venda {
     public void finalizar() {
         validarFinalizacao();
         alterarSituacao(SituacaoVenda.CONCLUIDA);
+        concluidaEm = LocalDateTime.now();
     }
 
     /** Valida as precondicoes sem alterar o estado, para a orquestracao do estoque. */
@@ -157,6 +162,10 @@ public class Venda {
         if (formaPagamento == null) {
             throw new RegraNegocioException(
                     "venda nao pode ser finalizada sem forma de pagamento");
+        }
+        if (desconto.compareTo(calcularSubtotal()) > 0) {
+            throw new RegraNegocioException(
+                    "desconto excede o subtotal atual; revise os itens antes de finalizar");
         }
     }
 
@@ -273,6 +282,7 @@ public class Venda {
     public BigDecimal getDesconto() { return desconto; }
     public FormaPagamento getFormaPagamento() { return formaPagamento; }
     public LocalDateTime getCriadoEm() { return criadoEm; }
+    public LocalDateTime getConcluidaEm() { return concluidaEm; }
     public LocalDateTime getCanceladaEm() { return canceladaEm; }
     public String getMotivoCancelamento() { return motivoCancelamento; }
 

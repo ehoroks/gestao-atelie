@@ -14,6 +14,7 @@ import br.com.atelie.comum.TransicaoInvalidaException;
 import br.com.atelie.encomenda.Encomenda;
 import br.com.atelie.encomenda.EncomendaRepository;
 import br.com.atelie.encomenda.EncomendaRequest;
+import br.com.atelie.encomenda.EncomendaEdicaoRequest;
 import br.com.atelie.encomenda.EncomendaResponse;
 import br.com.atelie.encomenda.SituacaoEncomenda;
 import br.com.atelie.estoque.ItemEstoque;
@@ -107,6 +108,17 @@ public class ServicoEncomenda {
             resultado = encomendas.findAllByOrderByIdDesc();
         }
         return resultado.stream().map(EncomendaResponse::de).toList();
+    }
+
+    @Transactional
+    public EncomendaResponse editar(Long id, EncomendaEdicaoRequest request) {
+        Encomenda encomenda = encomendas.buscarPorIdParaAtualizacao(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Encomenda", id));
+        Cliente cliente = clientes.findById(request.clienteId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente", request.clienteId()));
+        encomenda.editarDados(cliente, request.descricao(), request.valor(),
+                request.dataPrevistaEntrega(), request.observacoes());
+        return EncomendaResponse.de(encomenda);
     }
 
     /** D5/D6: transicao e consumo de insumos participam da mesma transacao. */

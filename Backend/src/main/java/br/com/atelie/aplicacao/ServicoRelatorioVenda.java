@@ -49,7 +49,7 @@ public class ServicoRelatorioVenda {
 
         Map<LocalDate, Totais> totaisPorGrupo = new HashMap<>();
         for (Venda venda : concluidas) {
-            LocalDate dia = venda.getCriadoEm().toLocalDate();
+            LocalDate dia = venda.getConcluidaEm().toLocalDate();
             LocalDate chave = chaveDoGrupo(dia, inicio, agrupamento);
             totaisPorGrupo.merge(chave,
                     new Totais(venda.calcularValorFinal(), 1), Totais::somar);
@@ -98,7 +98,7 @@ public class ServicoRelatorioVenda {
         validarPeriodo(inicio, fim);
         LocalDateTime inicioDoDia = inicio.atStartOfDay();
         LocalDateTime inicioDoDiaSeguinteAoFim = fim.plusDays(1).atStartOfDay();
-        return vendas.findAllBySituacaoAndCriadoEmGreaterThanEqualAndCriadoEmLessThanOrderByCriadoEmAscIdAsc(
+        return vendas.findAllBySituacaoAndConcluidaEmGreaterThanEqualAndConcluidaEmLessThanOrderByConcluidaEmAscIdAsc(
                 SituacaoVenda.CONCLUIDA, inicioDoDia, inicioDoDiaSeguinteAoFim);
     }
 

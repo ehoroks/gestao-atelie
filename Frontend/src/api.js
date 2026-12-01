@@ -4,7 +4,10 @@ const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
 export async function api(path, { method = 'GET', body } = {}) {
   const headers = {}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // FormData monta o próprio Content-Type com o boundary; fixá-lo como JSON
+  // quebra o upload (o Spring não consegue ler a parte "arquivo").
+  const ehFormData = typeof FormData !== 'undefined' && body instanceof FormData
+  if (body !== undefined && !ehFormData) headers['Content-Type'] = 'application/json'
   const token = tokenAtual()
   if (token) headers.Authorization = `Bearer ${token}`
 
@@ -13,7 +16,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     response = await fetch(base + path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : ehFormData ? body : JSON.stringify(body),
     })
   } catch {
     throw new Error('Não foi possível conectar à API. Verifique se o backend está no ar e se a URL e o CORS estão configurados.')

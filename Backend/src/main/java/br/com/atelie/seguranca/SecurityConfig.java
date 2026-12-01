@@ -20,7 +20,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  * Regras de acesso da API.
  *
  * <ul>
- *   <li>login e healthcheck sao publicos;</li>
+ *   <li>login, healthcheck e leitura de fotos sao publicos;</li>
  *   <li>gestao de usuarios e relatorios exigem perfil ADMIN;</li>
  *   <li>demais rotas exigem autenticacao (ADMIN ou ATENDENTE).</li>
  * </ul>
@@ -48,6 +48,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(autorizacao -> autorizacao
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        // <img> nao envia token; o nome da foto e um UUID.
+                        .requestMatchers(HttpMethod.GET, "/api/fotos/**").permitAll()
                         .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
                         .requestMatchers("/api/relatorios/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()

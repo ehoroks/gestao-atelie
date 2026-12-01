@@ -67,36 +67,59 @@ class RelatorioVendaControllerIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$[0].valorVendido").value(15.00));
     }
 
-    @Test
-    void faturamentoDiarioIncluiDiasSemVendasEAgrupaPorSemanaEMes() throws Exception {
-        LocalDate hoje = LocalDate.now();
-        LocalDate inicio = hoje.minusDays(2);
-        Long produto = criarProduto("Produto do periodo");
-        criarVendaConcluida(produto, "1", "12.00", null);
+   
+        @Test
+void faturamentoDiarioIncluiDiasSemVendasEAgrupaPorSemanaEMes() throws Exception {
+    LocalDate hoje = LocalDate.now();
+    LocalDate inicio = hoje.minusDays(2);
+    Long produto = criarProduto("Produto do periodo");
+    criarVendaConcluida(produto, "1", "12.00", null);
 
-        mockMvc.perform(get("/api/relatorios/vendas/faturamento")
-                        .param("inicio", inicio.toString()).param("fim", hoje.toString())
-                        .param("agruparPor", "DIA"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
-                .andExpect(jsonPath("$[0].faturamento").value(0))
-                .andExpect(jsonPath("$[1].faturamento").value(0))
-                .andExpect(jsonPath("$[2].faturamento").value(12.00));
+    mockMvc.perform(get("/api/relatorios/vendas/faturamento")
+                    .param("inicio", inicio.toString())
+                    .param("fim", hoje.toString())
+                    .param("agruparPor", "DIA"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(3))
+            .andExpect(jsonPath("$[0].faturamento").value(0))
+            .andExpect(jsonPath("$[1].faturamento").value(0))
+            .andExpect(jsonPath("$[2].faturamento").value(12.00));
 
-        mockMvc.perform(get("/api/relatorios/vendas/faturamento")
-                        .param("inicio", inicio.toString()).param("fim", hoje.toString())
-                        .param("agruparPor", "SEMANA"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].faturamento").value(12.00));
+    LocalDate inicioSemana = inicio.with(
+            java.time.temporal.TemporalAdjusters.previousOrSame(
+                    java.time.DayOfWeek.MONDAY));
 
-        mockMvc.perform(get("/api/relatorios/vendas/faturamento")
-                        .param("inicio", inicio.toString()).param("fim", hoje.toString())
-                        .param("agruparPor", "MES"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].faturamento").value(12.00));
-    }
+    LocalDate fimSemana = hoje.with(
+            java.time.temporal.TemporalAdjusters.previousOrSame(
+                    java.time.DayOfWeek.MONDAY));
+
+    int semanasEsperadas = (int) java.time.temporal.ChronoUnit.WEEKS
+            .between(inicioSemana, fimSemana) + 1;
+
+    mockMvc.perform(get("/api/relatorios/vendas/faturamento")
+                    .param("inicio", inicio.toString())
+                    .param("fim", hoje.toString())
+                    .param("agruparPor", "SEMANA"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(semanasEsperadas))
+            .andExpect(jsonPath(
+                    "$[" + (semanasEsperadas - 1) + "].faturamento")
+                    .value(12.00));
+
+    int mesesEsperados = (int) java.time.temporal.ChronoUnit.MONTHS
+            .between(java.time.YearMonth.from(inicio),
+                    java.time.YearMonth.from(hoje)) + 1;
+
+    mockMvc.perform(get("/api/relatorios/vendas/faturamento")
+                    .param("inicio", inicio.toString())
+                    .param("fim", hoje.toString())
+                    .param("agruparPor", "MES"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(mesesEsperados))
+            .andExpect(jsonPath(
+                    "$[" + (mesesEsperados - 1) + "].faturamento")
+                    .value(12.00));
+        }
 
     @Test
     void rejeitaPeriodoInvertidoELimiteDeProdutosInvalido() throws Exception {

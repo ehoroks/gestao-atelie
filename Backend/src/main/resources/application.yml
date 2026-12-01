@@ -22,6 +22,10 @@ spring:
       # O schema e responsabilidade exclusiva do Flyway.
       ddl-auto: none
     open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
   sql:
     init:
       mode: never
@@ -53,6 +57,9 @@ management:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  fotos:
+    # Fora do banco e do repositorio; em producao aponte para um volume persistente.
+    diretorio: ${FOTOS_DIR:${user.home}/.cirinha-atelie/fotos}
   security:
     jwt:
       # Segredo HS256 com no minimo 32 caracteres (recomendado 64 aleatorios).
@@ -63,9 +70,15 @@ app:
   admin:
     # Bootstrap opcional do primeiro ADMIN. Sem estes valores o sistema inicia
     # sem usuario e nao ha como fazer login ate cria-los.
+    # Sem credenciais padrão: configure ADMIN_EMAIL e ADMIN_SENHA no ambiente
+    # antes do primeiro deploy em um banco sem administrador.
     email: ${ADMIN_EMAIL:}
     senha: ${ADMIN_SENHA:}
     nome: ${ADMIN_NOME:Administrador}
+
+# Render injects its public port as PORT; locally the backend remains on 8080.
+server:
+  port: ${PORT:8080}
 
 # No Supabase, informe a URL JDBC do pooler com sslmode=require.
 # Nao armazenar senhas, chaves ou tokens em arquivos versionados.

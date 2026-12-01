@@ -1,6 +1,10 @@
 package br.com.atelie.aplicacao;
 
 import br.com.atelie.cliente.ClienteRepository;
+import br.com.atelie.catalogo.Produto;
+import br.com.atelie.catalogo.ProdutoRepository;
+import br.com.atelie.comum.RegraNegocioException;
+import br.com.atelie.venda.dto.VendaCompletaRequest;
 import br.com.atelie.comum.RecursoNaoEncontradoException;
 import br.com.atelie.venda.FormaPagamento;
 import br.com.atelie.venda.ItemVenda;
@@ -35,24 +39,27 @@ public class ServicoVenda {
     private final VendaRepository vendas;
     private final ClienteRepository clientes;
     private final EstoqueDaVenda estoqueDaVenda;
+    private final ProdutoRepository produtos;
 
     @Autowired
     public ServicoVenda(VendaRepository vendas, ClienteRepository clientes,
-                        ObjectProvider<EstoqueDaVenda> estoqueDaVenda) {
+                        ObjectProvider<EstoqueDaVenda> estoqueDaVenda,
+                        ProdutoRepository produtos) {
         this(vendas, clientes, Objects.requireNonNull(
-                estoqueDaVenda, "provedor da porta de estoque e obrigatorio").getIfAvailable());
+                estoqueDaVenda, "provedor da porta de estoque e obrigatorio").getIfAvailable(), produtos);
     }
 
     private ServicoVenda(VendaRepository vendas, ClienteRepository clientes,
-                         EstoqueDaVenda estoqueDaVenda) {
+                         EstoqueDaVenda estoqueDaVenda, ProdutoRepository produtos) {
         this.vendas = Objects.requireNonNull(vendas, "repositorio de vendas e obrigatorio");
         this.clientes = Objects.requireNonNull(clientes, "repositorio de clientes e obrigatorio");
         this.estoqueDaVenda = estoqueDaVenda;
+        this.produtos = produtos;
     }
 
-    /** Construtor mantido para testes de unidade e usos sem contexto Spring. */
+    /** Construtor mantido para testes antigos sem contexto Spring. */
     ServicoVenda(VendaRepository vendas, ClienteRepository clientes) {
-        this(vendas, clientes, (EstoqueDaVenda) null);
+        this(vendas, clientes, (EstoqueDaVenda) null, null);
     }
 
     @Transactional
@@ -61,6 +68,31 @@ public class ServicoVenda {
             throw new RecursoNaoEncontradoException("Cliente", clienteId);
         }
         return vendas.save(new Venda(clienteId));
+    }
+
+    /** Cria o rascunho completo em uma unica transacao, sem vendas orfas. */
+    @Transactional
+    public Venda abrirCompleta(VendaCompletaRequest pedido) {
+        if (produtos == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Catalogo indisponivel");
+        }
+        if (pedido.clienteId() != null && !clientes.existsById(pedido.clienteId())) {
+            throw new RecursoNaoEncontradoException("Cliente", pedido.clienteId());
+        }
+        Venda venda = vendas.save(new Venda(pedido.clienteId()));
+        for (VendaCompletaRequest.Item item : pedido.itens()) {
+            Produto produto = produtos.findById(item.produtoId())
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Produto", item.produtoId()));
+            if (!produto.isAtivo()) {
+                throw new RegraNegocioException("produto desativado: " + produto.getNome());
+            }
+            // O preco e obtido no servidor, jamais informado pelo navegador.
+            venda.adicionarItem(item.produtoId(), item.quantidade(), produto.getPreco());
+        }
+        venda.aplicarDesconto(pedido.desconto() == null ? BigDecimal.ZERO : pedido.desconto());
+        venda.definirFormaPagamento(pedido.formaPagamento());
+        vendas.flush();
+        return venda;
     }
 
     @Transactional(readOnly = true)
