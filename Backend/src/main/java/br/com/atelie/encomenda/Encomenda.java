@@ -42,7 +42,7 @@ public class Encomenda {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "cliente_id", nullable = false, updatable = false)
+    @JoinColumn(name = "cliente_id", nullable = false)
     private Cliente cliente;
 
     /** Compatibilidade com os testes de dominio anteriores a I4; nao e persistido. */
@@ -134,6 +134,17 @@ public class Encomenda {
         if (criadoEm == null) {
             criadoEm = LocalDateTime.now();
         }
+    }
+
+    /** Edicao permitida ate a entrega/cancelamento, sem alterar materiais consumidos. */
+    public void editarDados(Cliente novoCliente, String novaDescricao, BigDecimal novoValor,
+                            LocalDate novaPrevisao, String novasObservacoes) {
+        if (situacao.isTerminal()) {
+            throw new RegraNegocioException("encomenda entregue ou cancelada nao pode ser editada");
+        }
+        Cliente clienteValidado = Objects.requireNonNull(novoCliente, "cliente obrigatorio");
+        atribuirDados(novaDescricao, novoValor, this.dataPedido, novaPrevisao, novasObservacoes);
+        this.cliente = clienteValidado;
     }
 
     public void adicionarInsumo(Insumo insumo, BigDecimal quantidade) {

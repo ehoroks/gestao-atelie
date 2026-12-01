@@ -66,3 +66,23 @@ body {
 .com-barra-inferior {
   padding-bottom: calc(80px + 16px + env(safe-area-inset-bottom, 0px)) !important;
 }
+
+/* Referencia: Figma Tela de Inicio (46:1401) — cartao 452x76, raio 16, #EDE3FA. */
+.figma-resumo-lista { max-width: 452px; }
+.figma-cartao-indicador {
+  background-color: #ede3fa !important;
+  border-radius: 16px !important;
+  min-height: 76px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.figma-cartao-rotulo { font-size: 13px; line-height: 20px; color: rgba(29,27,32,.72); }
+.figma-cartao-valor { font-size: 22px; line-height: 26px; color: #4f378a; font-weight: 500; }
+.figma-acoes-inicio { max-width: 452px; }
+.figma-acoes-inicio .v-btn { min-width: 170px; }
+@media (max-width: 390px) {
+  .figma-acoes-inicio .v-btn { min-width: 100%; }
+}

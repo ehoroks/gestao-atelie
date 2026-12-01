@@ -17,6 +17,7 @@ public record VendaResponse(
         BigDecimal valorFinal,
         FormaPagamento formaPagamento,
         LocalDateTime criadoEm,
+        LocalDateTime concluidaEm,
         LocalDateTime canceladaEm,
         String motivoCancelamento,
         List<ItemVendaResponse> itens
@@ -35,6 +36,7 @@ public record VendaResponse(
                 venda.calcularValorFinal(),
                 venda.getFormaPagamento(),
                 venda.getCriadoEm(),
+                venda.getConcluidaEm(),
                 venda.getCanceladaEm(),
                 venda.getMotivoCancelamento(),
                 itens);

@@ -49,6 +49,14 @@ export function hojeISO() {
   return `${d.getFullYear()}-${mes}-${dia}`
 }
 
+/** Data/hora local sem designador de fuso (java.time.LocalDateTime). */
+export function agoraLocalISO() {
+  const d = new Date()
+  const p2 = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
+    + `T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`
+}
+
 /** Primeiro dia do mês corrente, em ISO. */
 export function inicioDoMesISO() {
   const d = new Date()

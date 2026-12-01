@@ -2,18 +2,16 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { encomendas, situacaoEncomenda } from '../services/atelie'
+import SeletorCliente from '../components/SeletorCliente.vue'
 import { avisarErro, executar } from '../composables/aviso'
-import { data as fmtData, moeda, quantidade as fmtQuantidade } from '../utils/formato'
+import { data as fmtData, moeda, quantidade as fmtQuantidade, paraNumero } from '../utils/formato'
 
 /**
  * Tela "Encomendas - Vestido A" do protótipo.
  *
- * Fio solto importante: o protótipo mostra os dados em campos editáveis e um
- * botão "Salvar alterações", mas o backend não tem endpoint de edição de
- * encomenda. O único que existe é PATCH /api/encomendas/{id}/situacao.
- *
- * Então os dados aparecem como leitura e só a situação é alterável. Reativar
- * o "Salvar alterações" exige um PUT /api/encomendas/{id} no backend.
+ * Campos editáveis da encomenda, conforme o protótipo Figma (65:418).
+ * Salva por PUT /api/encomendas/{id}; situação possui fluxo próprio de estados.
+ * Encomendas entregues/canceladas são somente leitura.
  */
 const route = useRoute()
 const id = computed(() => route.params.id)
@@ -21,6 +19,9 @@ const id = computed(() => route.params.id)
 const encomenda = ref(null)
 const carregando = ref(true)
 const alterando = ref(false)
+const salvandoDados = ref(false)
+const edicao = ref({ clienteId: null, descricao: '', valor: '', dataPrevistaEntrega: '', observacoes: '' })
+const podeEditar = computed(() => encomenda.value && !['ENTREGUE', 'CANCELADA'].includes(encomenda.value.situacao))
 
 /** Transições oferecidas a partir da situação atual. */
 const TRANSICOES = {
@@ -50,10 +51,44 @@ async function carregar() {
   carregando.value = true
   try {
     encomenda.value = await encomendas.buscar(id.value)
+    preencherEdicao(encomenda.value)
   } catch (erro) {
     avisarErro(erro)
   } finally {
     carregando.value = false
+  }
+}
+
+function preencherEdicao(dados) {
+  edicao.value = {
+    clienteId: dados.clienteId,
+    descricao: dados.descricao ?? '',
+    valor: String(dados.valor ?? ''),
+    dataPrevistaEntrega: dados.dataPrevistaEntrega ?? '',
+    observacoes: dados.observacoes ?? '',
+  }
+}
+
+async function salvarDados() {
+  const d = edicao.value
+  const valor = paraNumero(d.valor)
+  if (!d.clienteId) return avisarErro('Escolha uma cliente.')
+  if (!d.descricao.trim()) return avisarErro('Preencha a descrição.')
+  if (valor === null || valor < 0) return avisarErro('Informe um valor válido.')
+  if (!d.dataPrevistaEntrega) return avisarErro('Informe a previsão de entrega.')
+  if (d.dataPrevistaEntrega < encomenda.value.dataPedido) {
+    return avisarErro('A previsão não pode ser anterior à data do pedido.')
+  }
+  const alterada = await executar(salvandoDados, () => encomendas.editar(id.value, {
+    clienteId: d.clienteId,
+    descricao: d.descricao.trim(),
+    valor,
+    dataPrevistaEntrega: d.dataPrevistaEntrega,
+    observacoes: d.observacoes.trim() || null,
+  }), 'Encomenda atualizada.')
+  if (alterada) {
+    encomenda.value = alterada
+    preencherEdicao(alterada)
   }
 }
 
@@ -83,25 +118,27 @@ onMounted(carregar)
       </h2>
     </div>
 
+    <!-- Campos da tela Figma "Encomendas - Edição do Vestido A". -->
     <v-card variant="outlined" rounded="lg">
-      <v-list class="bg-transparent">
-        <v-list-item title="Cliente" :subtitle="encomenda.clienteNome ?? '—'" />
-        <v-divider />
-        <v-list-item title="Descrição" :subtitle="encomenda.descricao || '—'" />
-        <v-divider />
-        <v-list-item title="Valor" :subtitle="moeda(encomenda.valor)" />
-        <v-divider />
-        <v-list-item title="Data do pedido" :subtitle="fmtData(encomenda.dataPedido)" />
-        <v-divider />
-        <v-list-item
-          title="Previsão de entrega"
-          :subtitle="fmtData(encomenda.dataPrevistaEntrega)"
-        />
-        <template v-if="encomenda.observacoes">
-          <v-divider />
-          <v-list-item title="Observações" :subtitle="encomenda.observacoes" />
+      <v-card-text class="d-flex flex-column ga-3">
+        <template v-if="podeEditar">
+          <SeletorCliente v-model="edicao.clienteId" obrigatorio />
+          <v-text-field :model-value="situacaoEncomenda(encomenda.situacao).title" label="Situação" readonly variant="filled" />
+          <v-text-field v-model="edicao.dataPrevistaEntrega" label="Previsão de entrega *" type="date" />
+          <v-text-field v-model="edicao.valor" label="Valor (R$) *" inputmode="decimal" prefix="R$" />
+          <v-textarea v-model="edicao.descricao" label="Descrição *" rows="2" maxlength="500" />
+          <v-textarea v-model="edicao.observacoes" label="Observações" rows="2" maxlength="1000" />
         </template>
-      </v-list>
+        <template v-else>
+          <v-list-item title="Cliente" :subtitle="encomenda.clienteNome ?? '—'" />
+          <v-list-item title="Situação" :subtitle="situacaoEncomenda(encomenda.situacao).title" />
+          <v-list-item title="Previsão de entrega" :subtitle="fmtData(encomenda.dataPrevistaEntrega)" />
+          <v-list-item title="Valor" :subtitle="moeda(encomenda.valor)" />
+          <v-list-item title="Descrição" :subtitle="encomenda.descricao || '—'" />
+          <v-list-item title="Observações" :subtitle="encomenda.observacoes || '—'" />
+        </template>
+        <div class="texto-auxiliar">Pedido registrado em {{ fmtData(encomenda.dataPedido) }}.</div>
+      </v-card-text>
     </v-card>
 
     <div v-if="encomenda.insumos?.length">
@@ -147,11 +184,10 @@ onMounted(carregar)
       aceita mais mudanças de situação.
     </v-alert>
 
-    <!-- Ver a nota sobre "Salvar alterações" no comentário do topo. -->
-    <p class="texto-auxiliar">
-      Os dados da encomenda não podem ser editados depois do registro: a API só
-      expõe a mudança de situação.
-    </p>
+    <v-btn v-if="podeEditar" color="primary" variant="flat"
+      :loading="salvandoDados" block @click="salvarDados">Salvar alterações</v-btn>
+
+    <p class="texto-auxiliar">Alterações de situação seguem as regras de produção e estoque.</p>
   </div>
 
   <v-skeleton-loader v-else type="article, actions" />

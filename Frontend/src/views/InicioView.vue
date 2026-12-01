@@ -36,11 +36,11 @@ async function carregar() {
     tentar(async () => {
       const lista = await vendas.historico()
       return lista
-        .filter((v) => v.situacao === 'CONCLUIDA' && String(v.criadoEm ?? '').startsWith(hoje))
+        .filter((v) => v.situacao === 'CONCLUIDA' && String(v.concluidaEm ?? v.criadoEm ?? '').startsWith(hoje))
         .reduce((soma, v) => soma + Number(v.valorFinal ?? 0), 0)
     }, vendasDoDia),
 
-    tentar(async () => (await produtos.listar({ ativo: true })).length, produtosDisponiveis),
+    tentar(async () => (await produtos.listar({ ativo: true })).filter((p) => Number(p.quantidade) > 0).length, produtosDisponiveis),
     tentar(async () => (await estoque.baixo()).length, estoqueBaixo),
     tentar(async () => (await encomendas.listar({ pendentes: true })).length, encomendasPendentes),
   ]
@@ -74,38 +74,38 @@ onMounted(carregar)
       <v-skeleton-loader v-for="n in 5" :key="n" type="list-item-two-line" rounded="lg" />
     </div>
 
-    <v-row v-else dense>
-      <v-col cols="12" sm="6">
-        <CartaoResumo rotulo="Vendas do dia" :valor="ou(vendasDoDia, moeda)" destaque />
-      </v-col>
-      <v-col v-if="ehAdmin" cols="12" sm="6">
-        <CartaoResumo rotulo="Faturamento do mês" :valor="ou(faturamentoMes, moeda)" destaque />
-      </v-col>
-      <v-col cols="12" sm="6">
+    <div v-else class="d-flex flex-column ga-3 figma-resumo-lista">
+      <div class="figma-resumo-item">
+        <CartaoResumo figma rotulo="Vendas do dia" :valor="ou(vendasDoDia, moeda)" destaque />
+      </div>
+      <div v-if="ehAdmin" class="figma-resumo-item">
+        <CartaoResumo figma rotulo="Faturamento do mês" :valor="ou(faturamentoMes, moeda)" destaque />
+      </div>
+      <div class="figma-resumo-item">
         <CartaoResumo
           rotulo="Produtos disponíveis"
           :valor="produtosDisponiveis === null ? '—' : `${produtosDisponiveis} peças`"
         />
-      </v-col>
-      <v-col cols="12" sm="6">
+      </div>
+      <div class="figma-resumo-item">
         <CartaoResumo
           rotulo="Estoque baixo"
           :valor="estoqueBaixo === null ? '—' : `${estoqueBaixo} itens`"
         />
-      </v-col>
-      <v-col cols="12" sm="6">
+      </div>
+      <div class="figma-resumo-item">
         <CartaoResumo
           rotulo="Encomendas pendentes"
           :valor="encomendasPendentes === null ? '—' : `${encomendasPendentes} encomendas`"
         />
-      </v-col>
-    </v-row>
+      </div>
+    </div>
 
-    <div class="d-flex flex-wrap ga-3 mt-5">
-      <v-btn to="/vendas/nova" color="primary" variant="tonal" class="flex-grow-1">
+    <div class="d-flex flex-wrap ga-3 mt-5 figma-acoes-inicio">
+      <v-btn to="/vendas/nova" color="primary" variant="outlined" height="56" class="flex-grow-1">
         Nova venda
       </v-btn>
-      <v-btn to="/encomendas/nova" color="primary" variant="tonal" class="flex-grow-1">
+      <v-btn to="/encomendas/nova" color="primary" variant="outlined" height="56" class="flex-grow-1">
         Nova encomenda
       </v-btn>
     </div>

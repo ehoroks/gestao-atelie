@@ -47,7 +47,7 @@ const temFiltros = computed(() =>
 )
 
 function noPeriodo(venda) {
-  const dia = String(venda.criadoEm ?? '').slice(0, 10)
+  const dia = String(venda.concluidaEm ?? venda.criadoEm ?? '').slice(0, 10)
   if (!dia) return true
   return (!periodoInicio.value || dia >= periodoInicio.value)
     && (!periodoFim.value || dia <= periodoFim.value)
@@ -225,7 +225,7 @@ onMounted(carregar)
                 Venda #{{ String(venda.id).padStart(6, '0') }}
               </div>
               <div class="text-body-2 text-medium-emphasis">
-                {{ dataHora(venda.criadoEm) }} ·
+                {{ dataHora(venda.concluidaEm ?? venda.criadoEm) }} ·
                 {{ venda.itens?.length ?? 0 }}
                 {{ (venda.itens?.length ?? 0) === 1 ? 'item' : 'itens' }}
                 <template v-if="pagamento(venda.formaPagamento)">

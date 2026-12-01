@@ -39,6 +39,12 @@ public class ProdutoController {
         return servico.calcularPrecoSugerido(id, request);
     }
 
+    @PostMapping("/{id}/aplicar-preco-sugerido")
+    public ProdutoResponse aplicarPrecoSugerido(@PathVariable Long id,
+                                                @Valid @RequestBody PrecoSugeridoRequest request) {
+        return servico.aplicarPrecoSugerido(id, request);
+    }
+
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public ProdutoResponse criar(@Valid @RequestBody ProdutoCadastroRequest request) { return servico.criarProduto(request); }
 

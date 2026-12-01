@@ -70,7 +70,7 @@ async function compartilhar() {
 function montarTextoLocal() {
   const linhas = [
     `Comprovante #${numero.value}`,
-    dataHora(venda.value?.criadoEm),
+    dataHora(venda.value?.concluidaEm ?? venda.value?.criadoEm),
     '',
     ...(venda.value?.itens ?? []).map(
       (i) =>
@@ -102,7 +102,7 @@ onMounted(carregar)
         Venda {{ rotuloSituacao.toLowerCase() }}
       </div>
       <div class="text-body-1 font-weight-medium mt-1">Comprovante #{{ numero }}</div>
-      <div class="texto-auxiliar">{{ dataHora(venda.criadoEm) }}</div>
+      <div class="texto-auxiliar">{{ dataHora(venda.concluidaEm ?? venda.criadoEm) }}</div>
     </div>
 
     <ItemLista

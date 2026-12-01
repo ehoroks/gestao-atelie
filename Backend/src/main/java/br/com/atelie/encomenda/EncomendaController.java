@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
@@ -41,6 +42,12 @@ public class EncomendaController {
     @GetMapping("/{id}")
     public EncomendaResponse buscar(@PathVariable Long id) {
         return servico.buscarPorId(id);
+    }
+
+    @PutMapping("/{id}")
+    public EncomendaResponse editar(@PathVariable Long id,
+                                    @Valid @RequestBody EncomendaEdicaoRequest request) {
+        return servico.editar(id, request);
     }
 
     @PatchMapping("/{id}/situacao")

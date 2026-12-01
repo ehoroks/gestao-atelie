@@ -8,6 +8,7 @@ import br.com.atelie.venda.dto.CancelarVendaRequest;
 import br.com.atelie.venda.dto.DefinirFormaPagamentoRequest;
 import br.com.atelie.venda.dto.ItemVendaResponse;
 import br.com.atelie.venda.dto.VendaResponse;
+import br.com.atelie.venda.dto.VendaCompletaRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -38,6 +39,13 @@ public class VendaController {
     @ResponseStatus(HttpStatus.CREATED)
     public VendaResponse abrir(@RequestBody(required = false) @Valid AberturaVendaRequest request) {
         return VendaResponse.de(servico.abrir(request == null ? null : request.clienteId()));
+    }
+
+    /** Cria um rascunho de venda completo em operacao atomica. */
+    @PostMapping("/completa")
+    @ResponseStatus(HttpStatus.CREATED)
+    public VendaResponse abrirCompleta(@Valid @RequestBody VendaCompletaRequest request) {
+        return VendaResponse.de(servico.abrirCompleta(request));
     }
 
     @GetMapping

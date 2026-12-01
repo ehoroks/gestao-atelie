@@ -44,11 +44,15 @@ const precoFinal = computed(() => resultado.value?.precoFinal ?? null)
 function corpo() {
   if (!produtoId.value || !materiais.value.length) return null
   const ajuste = paraNumero(precoAjustado.value)
+  const indiretos = paraNumero(custosIndiretos.value)
+  const lucro = paraNumero(margemLucro.value)
+  if (indiretos === null || indiretos < 0 || lucro === null || lucro < 0) return null
+  if (precoAjustado.value.trim() && (ajuste === null || ajuste < 0)) return null
   return {
     materiais: materiais.value.map((m) => ({ insumoId: m.insumoId, quantidade: m.quantidade })),
-    custosIndiretos: Math.max(0, paraNumero(custosIndiretos.value) ?? 0),
-    margemLucro: Math.max(0, paraNumero(margemLucro.value) ?? 0),
-    precoAjustado: ajuste === null ? null : Math.max(0, ajuste),
+    custosIndiretos: indiretos,
+    margemLucro: lucro,
+    precoAjustado: ajuste === null ? null : ajuste,
   }
 }
 
@@ -101,6 +105,9 @@ function adicionarMaterial() {
   if (qtd === null || qtd <= 0) return avisarErro('Informe uma quantidade maior que zero.')
 
   const insumo = listaInsumos.value.find((i) => i.id === materialEscolhido.value)
+  if (materiais.value.some((m) => m.insumoId === insumo.id)) {
+    return avisarErro('Material ja incluido. Remova-o antes de alterar a quantidade.')
+  }
   materiais.value.push({
     insumoId: insumo.id,
     nome: insumo.nome,
@@ -117,25 +124,25 @@ async function aplicarAoProduto() {
   if (!resultado.value) return avisarErro('Adicione ao menos um material.')
 
   const p = produtoSelecionado.value
+  const dados = corpo()
+  if (!dados) return avisarErro('Confira os materiais e os percentuais informados.')
   const atualizado = await executar(
     aplicando,
-    () =>
-      produtos.editar(p.id, {
-        nome: p.nome,
-        categoriaId: p.categoriaId ?? null,
-        preco: resultado.value.precoFinal,
-        tamanho: p.tamanho ?? null,
-        cor: p.cor ?? null,
-        descricao: p.descricao ?? null,
-        foto: p.foto ?? null,
-      }),
-    `Preço de ${p.nome} atualizado para ${moeda(resultado.value.precoFinal)}.`,
+    () => precoSugerido.aplicar(p.id, dados),
+    `Preco de ${p.nome} atualizado pelo servidor.`,
   )
   if (atualizado) {
     catalogo.value = catalogo.value.map((item) => (item.id === p.id ? atualizado : item))
   }
 }
 
+// Evita reaproveitar a composicao de uma peca para outra peca.
+watch(produtoId, () => {
+  materiais.value = []
+  precoAjustado.value = ''
+  materialEscolhido.value = null
+  qtdMaterial.value = ''
+}, { flush: 'sync' })
 watch([produtoId, materiais, custosIndiretos, margemLucro, precoAjustado], agendarCalculo, { deep: true })
 onMounted(carregar)
 </script>
