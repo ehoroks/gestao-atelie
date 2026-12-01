@@ -1,4 +1,5 @@
 **/target/
+Frontend/coverage/
 **/.env
 **/.env.local
 **/.idea/

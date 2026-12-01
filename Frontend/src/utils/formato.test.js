@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   data,
   dataHora,
+  agoraLocalISO,
+  hojeISO,
+  inicioDoMesISO,
   iniciais,
   moeda,
   paraNumero,
@@ -23,6 +26,7 @@ describe('formatadores do sistema', () => {
   it('formata data e hora ou mostra marcador vazio', () => {
     expect(dataHora('2026-12-01T12:30:00')).toContain('01/12/2026')
     expect(dataHora('')).toBe('—')
+    expect(dataHora('inválida')).toBe('—')
   })
 
   it.each([
@@ -44,5 +48,26 @@ describe('formatadores do sistema', () => {
   it('obtém a inicial do nome e trata valores vazios', () => {
     expect(iniciais('cirinha')).toBe('C')
     expect(iniciais('   ')).toBe('?')
+    expect(iniciais(null)).toBe('?')
+  })
+
+  it('normaliza datas locais e conserva ISO em formatos de calendário', () => {
+    const agora = new Date(2026, 11, 1, 9, 8, 7)
+    vi.useFakeTimers()
+    vi.setSystemTime(agora)
+
+    expect(hojeISO()).toBe('2026-12-01')
+    expect(inicioDoMesISO()).toBe('2026-12-01')
+    expect(agoraLocalISO()).toBe('2026-12-01T09:08:07')
+
+    vi.useRealTimers()
+  })
+
+  it('trata valores nulos, numéricos e unidades desconhecidas', () => {
+    expect(paraNumero(null)).toBeNull()
+    expect(paraNumero(12.5)).toBe(12.5)
+    expect(paraNumero('---')).toBeNull()
+    expect(quantidade(1.23456, 'OUTRA')).toBe('1,235')
+    expect(moeda(Infinity)).toBe('—')
   })
 })

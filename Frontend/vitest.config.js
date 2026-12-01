@@ -8,5 +8,10 @@ export default defineConfig({
     include: ['src/**/*.test.js'],
     clearMocks: true,
     restoreMocks: true,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{js,vue}'],
+      exclude: ['src/**/*.test.js', 'src/main.js', 'src/plugins/**'],
+    },
   },
 })

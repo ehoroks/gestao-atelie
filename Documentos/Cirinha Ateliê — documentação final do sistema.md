@@ -1,6 +1,6 @@
 # Cirinha Ateliê — documentação final do sistema
 
-**Versão:** 3.0 — atualização da Entrega 2 **Data:** 1 de dezembro de 2026 **Equipe:** Edonisio, Gustavo, André Felipe e Felipe Araújo **Repositório:** ehoroks/gestao-atelie
+**Versão:** 3.1 — atualização da Entrega 2 **Data:** 1 de dezembro de 2026 **Equipe:** Edonisio, Gustavo, André Felipe e Felipe Araújo **Repositório:** ehoroks/gestao-atelie
 
 Esta versão conserva os requisitos, as histórias de usuário, os processos de elicitação e os diagramas conceituais da Entrega 2, e atualiza a arquitetura e a implantação para o sistema final.
 
@@ -12,6 +12,7 @@ Esta versão conserva os requisitos, as histórias de usuário, os processos de 
 | 1.1 | 14/09/2026 | Histórias de usuário, revisão após entrevista e registro da entrevista. |
 | 2.0 | 06/10/2026 | Diagrama de classes, explicação dos diagramas de atividade e arquitetura planejada. |
 | 3.0 | 01/12/2026 | Atualização para o sistema implementado: validação dos requisitos, arquitetura implantada, testes, deploy, limitações e próximos passos. |
+| 3.1 | 01/12/2026 | Inclusão da medição percentual de cobertura, ampliação dos testes e registro das lacunas remanescentes. |
 
 ## 1. Introdução
 
@@ -355,7 +356,7 @@ O `verify` inclui as fases de teste unitário e de integração configuradas pel
 
 ### 8.2 Frontend
 
-O frontend utiliza Vitest como executor, Vue Test Utils para montar componentes e jsdom para simular o navegador. A suíte verifica formatação de valores e datas, conversão de números, armazenamento e encerramento de sessão, cabeçalhos e erros HTTP, upload de fotos, validação e autenticação na tela de login e o fluxo de nova venda, incluindo limite de estoque, cálculo do subtotal e envio dos dados à API.
+O frontend utiliza Vitest como executor, Vue Test Utils para montar componentes e jsdom para simular o navegador. A suíte cobre formatação de valores e datas, armazenamento e encerramento de sessão, respostas e erros HTTP, mapeamento dos serviços para as rotas da API, componentes compartilhados, regras de navegação e autorização, validação e autenticação na tela de login, criação de cliente pelo seletor e o fluxo de nova venda.
 
 O workflow `frontend-build.yml` instala as dependências com `npm ci`, executa `npm test` e, se os testes passarem, executa `npm run build`.
 
@@ -370,9 +371,28 @@ npm run build
 
 ### 8.3 Cobertura e resultados
 
-O projeto ainda não tem medição percentual de cobertura configurada (por exemplo, JaCoCo para o backend), e por isso não declara percentual de cobertura. A quantidade de arquivos de teste, por si só, não comprova cobertura.
+A cobertura é medida por linha, instrução, ramo e método, e inclui todos os arquivos de aplicação em `Frontend/src` com extensão `.js` ou `.vue`, exceto o ponto de entrada `main.js`, os plugins de inicialização e os próprios arquivos de teste. Assim, telas sem testes entram no denominador; a cobertura não é calculada apenas sobre os arquivos importados pela suíte.
 
-Execução local em 01/12/2026: os testes do frontend concluíram com **23 testes aprovados em 5 arquivos**, e `npm run build` concluiu com sucesso. No backend, `mvn -B -ntp test` concluiu com **138 testes, 0 falhas, 0 erros e 0 ignorados**. A fase completa `mvn -B -ntp verify`, que inclui testes de integração com Testcontainers, depende de Docker e não foi executada neste ambiente porque Docker não está instalado; o workflow do GitHub Actions executa essa fase em runner com Docker.
+Execução local em **01/12/2026**:
+
+| Parte | Testes aprovados | Linhas | Instruções | Ramos | Métodos/funções |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Backend (JaCoCo) | 143 | 67,61% | 62,64% | 52,78% | 61,45% |
+| Frontend (Vitest/V8) | 96 | 27,39% | 26,10% | 22,08% | 24,65% |
+
+Os relatórios HTML são gerados em `Backend/target/site/jacoco/index.html` e `Frontend/coverage/index.html`. Para reproduzir as medições:
+
+```bash
+cd Backend
+mvn -B -ntp test jacoco:report
+
+cd ../Frontend
+npm test
+```
+
+No frontend, os maiores pontos descobertos são as telas de catálogo, estoque, encomendas, formulários e histórico; somente login e nova venda têm testes de tela. No backend, a cobertura de linhas também não é completa, apesar de testes unitários, de repositório e de integração já existentes. Os 143 testes medidos para o backend são da fase `test`; as integrações `*IT` que usam Testcontainers não entram nesta medição. A fase completa `mvn verify` depende de Docker e não foi executada neste ambiente porque Docker não está instalado. O workflow do GitHub Actions executa `verify` em runner com Docker, mas o percentual informado aqui não inclui essa execução.
+
+Cobertura de código não mede sozinha a qualidade ou a adequação dos testes. Os números indicam quais linhas, ramos e métodos foram executados; requisitos podem continuar sem teste mesmo quando o código correspondente foi executado.
 
 Na consulta realizada em 01/12/2026, `npm audit` reportou quatro vulnerabilidades moderadas em dependências transitivas de desenvolvimento utilizadas pelo Vue Test Utils; não foram reportadas vulnerabilidades altas ou críticas. Essas dependências não fazem parte do bundle de produção e devem ser atualizadas quando houver versões compatíveis corrigidas.
 

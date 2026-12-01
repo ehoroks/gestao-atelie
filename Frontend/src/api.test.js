@@ -88,4 +88,40 @@ describe('cliente HTTP da API', () => {
     await expect(api('/api/produtos'))
       .rejects.toThrow('Não foi possível conectar à API.')
   })
+
+  it('expõe erros de validação por campo e respostas de texto', async () => {
+    fetch.mockResolvedValue(new Response(JSON.stringify({ campos: { nome: 'obrigatório', email: 'inválido' } }), {
+      status: 400,
+      headers: { 'content-type': 'application/json' },
+    }))
+    const { api } = await import('./api')
+    await expect(api('/api/clientes', { method: 'POST', body: {} }))
+      .rejects.toThrow('nome: obrigatório • email: inválido')
+
+    fetch.mockResolvedValue(new Response('Falha no serviço', { status: 502 }))
+    await expect(api('/api/relatorios')).rejects.toThrow('Erro HTTP 502')
+  })
+
+  it('aceita mensagem alternativa de erro e resposta JSON bem-sucedida', async () => {
+    fetch.mockResolvedValue(new Response(JSON.stringify({ message: 'Falha de negócio' }), {
+      status: 409,
+      headers: { 'content-type': 'application/json' },
+    }))
+    const { api } = await import('./api')
+    await expect(api('/api/vendas')).rejects.toThrow('Falha de negócio')
+
+    fetch.mockResolvedValue(new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' },
+    }))
+    await expect(api('/api/health')).resolves.toEqual({ ok: true })
+  })
+
+  it('serializa parâmetros de consulta e omite valores vazios', async () => {
+    const { query } = await import('./api')
+    expect(query({ inicio: '2026-01-01', fim: '', limite: 10, ausente: null, indefinido: undefined }))
+      .toBe('?inicio=2026-01-01&limite=10')
+    expect(query({ vazio: '  ' })).toBe('')
+    expect(query({})).toBe('')
+  })
 })
