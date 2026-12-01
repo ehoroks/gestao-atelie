@@ -169,33 +169,38 @@ As histórias abaixo preservam a intenção da Entrega 2 em formato compacto. A 
 
 ## 6. Arquitetura implementada
 
-O sistema segue a arquitetura cliente-servidor. O navegador carrega a aplicação Vue publicada como conteúdo estático. O frontend chama a API REST Java/Spring Boot por HTTPS. A API aplica autenticação e regras de negócio, acessa o PostgreSQL no Supabase via JDBC e executa as migrações com Flyway.
+O sistema segue uma arquitetura cliente-servidor em três componentes: frontend web, API e banco de dados. A pessoa usuária acessa o frontend pelo navegador; o frontend envia requisições REST em JSON para a API por HTTPS; e a API aplica autenticação, autorização e regras de negócio antes de consultar ou atualizar o PostgreSQL via JDBC com SSL. O JWT identifica a sessão nas chamadas autenticadas. O Flyway é executado pela API para aplicar e registrar as migrações do banco.
 
 ```mermaid
 flowchart LR
-  U["Proprietária ou atendente<br/>Navegador"] -->|HTTPS| V["Vercel<br/>Vue 3 + Vuetify (SPA estática)"]
-  V -->|"REST/JSON + JWT<br/>CORS por domínio"| A["Render<br/>Docker + Java 21<br/>Spring Boot API"]
-  A --> S["Autenticação<br/>JWT + perfis"]
-  A --> D["Domínios da API<br/>Catálogo e estoque<br/>Vendas e clientes<br/>Encomendas e relatórios"]
-  A -->|"JDBC/TLS<br/>Flyway"| P[("Supabase<br/>PostgreSQL")]
-  A -->|"upload de fotos"| F["Filesystem do serviço<br/>Render gratuito: efêmero"]
+  U["Pessoa usuária<br/>Navegador"] --> V["Frontend web<br/>Vue 3 + Vuetify"]
+  V -->|"HTTPS<br/>API REST / JSON + JWT"| A["Backend<br/>Java 21 + Spring Boot"]
+  A --> D["Responsabilidades da API<br/>Autenticação e autorização<br/>Catálogo e estoque<br/>Vendas e clientes<br/>Encomendas e relatórios"]
+  A -->|"JDBC / SSL<br/>migrações Flyway"| P[("Banco de dados<br/>PostgreSQL")]
 ```
 
 ### 6.1 Componentes e responsabilidades
 
 | Componente | Responsabilidade |
 | --- | --- |
-| Vue 3, Vue Router e Vuetify | Interface, navegação, formulários e apresentação dos dados. |
-| Serviço HTTP do frontend | Acrescenta o token de sessão e envia as requisições à API configurada em `VITE_API_BASE_URL`. |
-| Java 21 e Spring Boot | API REST, validação, autenticação e autorização, regras de negócio e persistência. |
-| Spring Security e JWT | Controle de sessão e restrição das operações administrativas. Relatórios e gestão de usuários exigem ADMIN. |
-| Spring Data JPA | Mapeamento das entidades e operações de persistência. |
-| Flyway | Versionamento e aplicação das alterações no esquema PostgreSQL. |
-| Supabase PostgreSQL | Armazenamento de usuários, produtos, insumos, estoque, clientes, vendas, encomendas e histórico. |
-| Render | Build e execução da API em contêiner Docker. |
-| Vercel | Build e publicação da SPA do frontend. |
+| Frontend — Vue 3, Vue Router e Vuetify | Apresenta telas, navegação e formulários; recebe as ações da pessoa usuária e chama a API. |
+| Backend — Java 21 e Spring Boot | Expõe a API REST, valida requisições, controla acesso, executa regras de negócio e coordena a persistência. |
+| Autenticação — Spring Security e JWT | Autentica sessões e aplica permissões por perfil. Relatórios e gestão de usuários exigem ADMIN. |
+| Persistência — Spring Data JPA | Mapeia as entidades e realiza operações de leitura e gravação no PostgreSQL. |
+| Banco de dados — PostgreSQL | Armazena usuários, produtos, insumos, estoque, clientes, vendas, encomendas e histórico. |
+| Migrações — Flyway | Aplica e registra as alterações do esquema do banco durante a inicialização da API. |
 
-### 6.2 Modelo de domínio atualizado
+### 6.2 Implantação dos componentes
+
+| Componente | Hospedagem e execução |
+| --- | --- |
+| Frontend Vue | Vercel, publicado como aplicação web estática. A URL da API é configurada por `VITE_API_BASE_URL`. |
+| API Spring Boot | Render, executada em contêiner Docker. A origem autorizada do frontend é configurada por `CORS_ALLOWED_ORIGINS`. |
+| PostgreSQL | Supabase, acessado pelo backend via JDBC com SSL. |
+
+As plataformas de hospedagem fazem parte da implantação; elas não são componentes internos da aplicação. O filesystem do Render usado para fotos é efêmero no plano gratuito, conforme a limitação descrita na seção 3.1.
+
+### 6.3 Modelo de domínio atualizado
 
 O diagrama conceitual da Entrega 2 continua útil para explicar o domínio, com duas diferenças em relação ao código final: valores e saldos usam `BigDecimal`, e o estado da venda inclui `EM_ABERTO`. A relação de cliente com venda é opcional; a encomenda exige cliente e pode referenciar um produto.
 
