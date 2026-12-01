@@ -30,8 +30,11 @@ Logo abaixo, encontra-se o link para a pasta do **Google Drive**, que contém to
 
 Link do protótipo no figma: `https://www.figma.com/proto/G11JyDS2Je7UZN1CiwnstD/Untitled?node-id=0-1&t=FXsMce8kGfhSbJDq-1`
 
-Link: `https://drive.google.com/drive/folders/1M-Qgs_vqO21xj2suu5uTPPz3KIr8-BeN?usp=sharing`
+Link do drive para 2 entrevistas (protótipo e validação final): `https://drive.google.com/drive/folders/1M-Qgs_vqO21xj2suu5uTPPz3KIr8-BeN?usp=sharing`
 
+Documento final do sistema: 
+
+Link para acessar a aplicação na Vercel: 
 ## Equipe
 
 - Edonisio
