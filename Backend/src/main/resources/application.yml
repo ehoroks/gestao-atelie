@@ -70,9 +70,15 @@ app:
   admin:
     # Bootstrap opcional do primeiro ADMIN. Sem estes valores o sistema inicia
     # sem usuario e nao ha como fazer login ate cria-los.
-    email: ${ADMIN_EMAIL:admin@atelie.local}
-    senha: ${ADMIN_SENHA:atelie123}
+    # Sem credenciais padrão: configure ADMIN_EMAIL e ADMIN_SENHA no ambiente
+    # antes do primeiro deploy em um banco sem administrador.
+    email: ${ADMIN_EMAIL:}
+    senha: ${ADMIN_SENHA:}
     nome: ${ADMIN_NOME:Administrador}
+
+# Render injects its public port as PORT; locally the backend remains on 8080.
+server:
+  port: ${PORT:8080}
 
 # No Supabase, informe a URL JDBC do pooler com sslmode=require.
 # Nao armazenar senhas, chaves ou tokens em arquivos versionados.
