@@ -1,4 +1,4 @@
-name: Build Frontend
+name: Testes e build Frontend
 
 on:
   push:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    name: Instalar e buildar o Vue
+    name: Testar e buildar o Vue
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -38,6 +38,9 @@ jobs:
 
       - name: Instalar dependencias
         run: npm ci
+
+      - name: Executar testes automatizados
+        run: npm test
 
       - name: Buildar
         run: npm run build

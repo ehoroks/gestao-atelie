@@ -34,6 +34,7 @@ export function paraNumero(texto) {
   if (texto === null || texto === undefined || texto === '') return null
   if (typeof texto === 'number') return texto
   const limpo = String(texto).replace(/[^\d,.-]/g, '')
+  if (!limpo) return null
   const normalizado = limpo.includes(',')
     ? limpo.replace(/\./g, '').replace(',', '.')
     : limpo
