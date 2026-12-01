@@ -404,22 +404,7 @@ As credenciais do banco, o `JWT_SECRET`, o usuário e a senha administrativos e 
 - **Backup:** há um workflow de dump para o Cloudflare R2 que só executa se as credenciais exigidas estiverem configuradas. Testar a restauração a partir do dump faz parte dos próximos passos.
 - **Vercel:** o plano Hobby limita o uso a projetos pessoais e não comerciais. A publicação atual atende a uma demonstração acadêmica; para a operação comercial do ateliê, será preciso escolher um plano ou host autorizado para esse uso. Ver as [condições do Vercel Hobby](https://vercel.com/docs/plans/hobby).
 
-## 10. Validação da aplicação publicada
-
-O sistema final foi validado pela equipe no endereço público, com dados fictícios ou de apresentação e sem exposição de informações pessoais da cliente.
-
-| Passo | Verificação | Resultado |
-| --- | --- | --- |
-| 1 | Abrir o domínio da Vercel e confirmar o carregamento da tela de login. | Validado pela equipe. |
-| 2 | Fazer login com conta de demonstração e confirmar a navegação protegida. | Validado pela equipe. |
-| 3 | Consultar catálogo e estoque e confirmar os dados retornados pela API. | Validado pela equipe. |
-| 4 | Criar e concluir uma venda de demonstração e verificar a baixa no estoque e o comprovante. | Validado pela equipe. |
-| 5 | Criar e atualizar uma encomenda de demonstração e verificar sua situação. | Validado pela equipe. |
-| 6 | Conferir painel e relatórios com dados de demonstração e perfil ADMIN. | Validado pela equipe. |
-| 7 | Abrir `/actuator/health` e registrar o estado do serviço. | Validado pela equipe. |
-| 8 | Confirmar que o domínio da Vercel está em `CORS_ALLOWED_ORIGINS` no Render e que as chamadas ocorrem sem erro de CORS. | Validado pela equipe. |
-
-## 11. Conclusões e próximos passos
+## 10. Conclusões e próximos passos
 
 O sistema implementa os principais módulos previstos na Entrega 2 e está organizado em frontend web, API REST e banco PostgreSQL. O backend cobre os requisitos funcionais de forma ampla, com workflows de teste e build separados para backend e frontend.
 
@@ -433,13 +418,5 @@ As limitações que permanecem são: o histórico consolidado de compras e encom
 - Confirmar os secrets dos workflows de backup e keep-alive e testar a restauração de um backup.
 - Avaliar planos de hospedagem adequados à operação comercial do ateliê.
 
-## 12. Referências e artefatos
 
-- Especificação de Requisitos — Entrega 1.
-- Entrega 2 — diagramas e arquitetura planejada.
-- Feedback da Validação do Protótipo.
-- Diagramas de atividade RF01–RF29.
-- Diagrama de classes em Mermaid.
-- README e repositório do projeto.
-- Workflows de testes do backend e de build do frontend.
-- Workflows de backup e keep-alive.
+
